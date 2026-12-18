@@ -1,0 +1,20 @@
+@import "tailwindcss";
+body{background:#f7f7f2;color:#111;font-family:Arial,sans-serif;padding:0 5vw;max-width:1700px;margin:auto}
+header,.row,footer{display:flex;align-items:center;justify-content:space-between;padding:24px 0;gap:16px}
+.logo,h1{font-weight:1000;letter-spacing:-.075em;font-style:italic;line-height:.87}
+.logo{font-size:34px}
+nav{font-weight:600;font-size:14px}
+nav a:hover{text-decoration:underline;text-underline-offset:6px}
+.tag,small,footer{font:700 12px monospace;letter-spacing:.09em;text-transform:uppercase}
+.tag{background:#c5ff35;padding:8px 14px;border-radius:30px}
+.hero,.panel{background:#e7e8e1;padding:5vw;min-height:55vh}
+.hero{display:grid;grid-template-columns:1fr 1.1fr;align-items:center}
+h1{font-size:8vw;margin-top:32px}
+svg{width:100%}
+h2,strong{font-size:clamp(24px,3vw,48px);letter-spacing:-.055em;font-weight:750}
+p{opacity:.72}
+footer,.panel .row{border-top:1px solid #8886;margin-top:32px}
+.dark{background:#111;color:#fafaf5}
+.dark small,.dark b{color:#c5ff35}
+code{display:block;margin:20px 0;overflow-wrap:anywhere}
+@media(max-width:730px){header{flex-wrap:wrap}nav{order:3;width:100%}.hero{grid-template-columns:1fr;padding-top:10vw}h1{font-size:15vw}footer{font-size:10px}}
