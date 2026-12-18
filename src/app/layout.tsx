@@ -1,14 +1,12 @@
 import Link from "next/link";
 import "./globals.css";
-
-export const metadata = {title:"STRIDE. | Mesh sandbox", description:"Sneaker checkout sandbox"};
-export default function Layout({children}:{children:React.ReactNode}) {
+export const metadata = {title:"STRIDE. | Aero Runner 01",description:"A simulated crypto checkout for STRIDE."};
+export default function Layout({children}:{children:React.ReactNode}){
   return <html lang="en"><body>
-    <header><Link className="logo" href="/">STRIDE.</Link>
-      <nav className="flex gap-6"><Link href="/">Store</Link><Link href="/merchant">Merchant</Link><Link href="/developer">Developer</Link></nav>
-      <span className="tag">Sandbox</span>
-    </header>
+    <header><Link href="/" className="logo">STRIDE<em>.</em></Link>
+      <nav><Link href="/">Store</Link><Link href="/merchant">Merchant</Link><Link href="/developer">Developer</Link></nav>
+      <span className="tag">● Demo mode</span></header>
     <main>{children}</main>
-    <footer><span>STRIDE. / 01</span><span>Mesh integration preview</span></footer>
-  </body></html>;
+    <footer><span>STRIDE. / V0.2</span><span>Simulated payments · No real funds</span></footer>
+  </body></html>
 }
