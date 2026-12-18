@@ -19,7 +19,10 @@ try {
   for(const [path,marker] of Object.entries({"/":"Aero Runner 01","/merchant":"Payment activity","/developer":"Sandbox readiness","/api/health":'"environment":"sandbox"'})){
     const r=await fetch(base+path);
     assert.equal(r.status,200);
-    assert.ok((await r.text()).includes(marker),path);
+    const body=await r.text();
+    assert.ok(body.includes(marker),path);
+    assert.doesNotMatch(body,/credentialsPresent|webhookSecretPresent|API credentials/);
+    if(path==="/api/health") assert.deepEqual(JSON.parse(body),{environment:"sandbox",status:"ok"});
     console.log("PASS",path);
   }
 } finally {child.kill()}
