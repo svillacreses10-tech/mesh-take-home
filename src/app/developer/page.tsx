@@ -1,19 +1,18 @@
 import {readiness,meshOrigin} from "@/server/sandbox";
-import {checkout} from "@/lib/checkout";
+import Console from "./Console";
 export const dynamic="force-dynamic";
+export const metadata={title:"STRIDE. | Developer console"};
 export default function Developer(){
-  if (process.env.NODE_ENV === "production") {
-    return <section className="panel dark"><small>Developer / Configuration</small><h2>Sandbox readiness</h2>
-      <p>{checkout.source} · {checkout.asset} on {checkout.network}</p>
+  const status=process.env.NODE_ENV==="production"?null:readiness(process.env);
+  return <section className="devPage">
+    <Console/>
+    <details><summary>Sandbox readiness</summary>
       <code>{meshOrigin}</code>
-      <p>This preview does not connect to Mesh. Check credentials in local development.</p>
-    </section>;
-  }
-  const status=readiness(process.env);
-  return <section className="panel dark"><small>Developer / Configuration</small><h2>Sandbox readiness</h2>
-    <p>{checkout.source} · {checkout.asset} on {checkout.network}</p>
-    <code>{meshOrigin}</code>
-    <div className="row">API credentials <b>{status.credentialsPresent?"Present":"Missing"}</b></div>
-    <div className="row">Webhook secret <b>{status.webhookSecretPresent?"Present":"Missing"}</b></div>
-    <p>Local configuration only. Mesh connectivity has not been tested.</p></section>;
+      {status && <>
+        <div className="row">API credentials <b>{status.credentialsPresent?"Present":"Missing"}</b></div>
+        <div className="row">Webhook secret <b>{status.webhookSecretPresent?"Present":"Missing"}</b></div>
+      </>}
+      <p>Configuration only. The demo does not connect to Mesh.</p>
+    </details>
+  </section>
 }

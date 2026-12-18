@@ -34,3 +34,49 @@ export function logAttempt(pair:{size:number;color:number},variant:string,cents:
   localStorage.setItem(key, JSON.stringify([entry,...historyRows()]));
   return entry;
 }
+
+// Only build examples from allowed fields. Never dump stored objects or SDK payloads.
+export function trace(entry: Entry, now: number) {
+  const state = statusOf(entry, now);
+  const blocked = state === "Blocked";
+  const amount = entry.cents / 100;
+  const balance = blocked ? 20 : 250;
+  const ref = entry.id;
+  const source = "Coinbase";
+  const asset = "USDC";
+  const events: {
+    label:string; kind:string; action:string; result:string;
+    input:Record<string,unknown>; output:Record<string,unknown>;
+  }[] = [];
+  function add(label:string,kind:string,action:string,result:string,
+    input:Record<string,unknown>,output:Record<string,unknown>){
+    events.push({label,kind,action,result,input,output});
+  }
+  add("Link session","API","POST /demo/link","200 OK",
+    {source,mode:"connect"},{linkToken:"[redacted]"});
+  add("Account connected","SDK","onIntegrationConnected","Connected",
+    {source},{source,accessToken:"[redacted]"});
+  add("Holdings retrieved","API","POST /demo/holdings","200 OK",
+    {source,authToken:"[redacted]"},{asset,available:balance});
+  add("Balance check","App","validateBalance",blocked?"Blocked":"Passed",
+    {asset,amount,available:balance},blocked?{reason:"INSUFFICIENT_USDC",shortfall:amount-balance}:{eligible:true});
+  if(!blocked){
+    add("Payment submitted","SDK","onTransferFinished","Submitted",
+      {transactionId:ref,asset,amount,network:"Ethereum"},{status:"Pending"});
+    if(state!=="Pending"){
+      const failed=state==="Failed";
+      add("Transfer update","Webhook","POST /demo/webhook","200 OK",
+        {transactionId:ref,status:failed?"Failed":"Succeeded",...(failed?{reason:"DEMO_WITHDRAWAL_LIMIT"}:{})},
+        {received:true,orderStatus:state});
+      add(failed?"Payment failed":"Order confirmed","App","reconcilePayment",state,
+        {transactionId:ref,amount,asset},{fulfill:!failed,confirmedVolumeAdded:failed?0:amount});
+    }
+  }
+  const message = {
+    Blocked:"The account was "+(amount-balance)+" USDC short. No transfer was submitted. Ask the shopper to switch accounts.",
+    Failed:"Simulated withdrawal limit exceeded. Coinbase declined the transfer despite sufficient funds. The order remains unfulfilled.",
+    Pending:"Waiting for a transfer update. Keep the order on hold and avoid a second payment.",
+    Confirmed:"The transfer succeeded. The order and merchant total both reflect the "+amount+" USDC payment."
+  }[state];
+  return {events,message,state};
+}

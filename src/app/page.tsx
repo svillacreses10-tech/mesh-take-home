@@ -121,7 +121,7 @@ export default function Store(){
         {[250,20].map(n=><button className="account" key={n} onClick={()=>{if(n<total && pair) logAttempt(pair,colors[pair.color],checkout.priceCents,"Blocked");fund(n);go("review")}}><b>{n===250?"Funded":"Low balance"}</b> {n} USDC →</button>)}</>}
       {popup==="approve" && <><small>Mesh Link · Simulation</small><h2>Review transfer</h2>{transfer}
         <p>No funds will move. This button simulates final approval.</p>
-        <label className="failure"><input type="checkbox" checked={fail} onChange={e=>simulateFailure(e.target.checked)}/> Simulate a failed transfer</label>
+        <label className="failure"><input type="checkbox" checked={fail} onChange={e=>simulateFailure(e.target.checked)}/> Simulate a failed transfer (withdrawal limit exceeded)</label>
         <button className="cta" onClick={finish}>Confirm demo payment <span>→</span></button>
         <button className="back" onClick={()=>open(null)}>Cancel</button></>}
       {popup==="receipt" && pair && <><small>Simulated receipt</small><h2>#{order}</h2><p>{when}</p><Item pair={pair}/>{transfer}<button className="back" onClick={()=>open(null)}>Done</button></>}

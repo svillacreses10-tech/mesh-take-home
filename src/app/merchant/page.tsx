@@ -26,7 +26,7 @@ function Details({entry,now}:{entry:Entry;now:number}){
     <div className="line">Asset / Network <b>USDC / Ethereum</b></div>
     <h3>Event timeline</h3>
     {events.map((text,i)=><div className="event" key={text}>{text}<span>{time(entry.created+(i===3?delay:0))}</span></div>)}
-    <p>{{Blocked:"No transfer was submitted. The shopper can change accounts.",Pending:"Awaiting simulated confirmation. Hold the order.",Failed:"The transfer failed. No funds were collected.",Confirmed:"Payment confirmed in the demo. No real funds moved."}[state]}</p>
+    <p>{{Blocked:"No transfer was submitted. The shopper can change accounts.",Pending:"Awaiting simulated confirmation. Hold the order.",Failed:"The transfer failed. No funds were collected.",Confirmed:"Payment confirmed in the demo. No real funds moved."}[state]}</p><Link className="traceLink" href={"/developer#"+entry.id} onClick={()=>document.querySelector("dialog")?.close()}>Inspect in Developer console →</Link>
   </>
 }
 export default function Merchant(){

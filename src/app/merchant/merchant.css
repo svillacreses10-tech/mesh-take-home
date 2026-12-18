@@ -52,3 +52,4 @@ button.record>span:last-child{font-size:24px}
   .reset,.bar select,.bar input{padding:8px;font-size:12px}
   .mhead{align-items:start;flex-direction:column;gap:0}.mhead h1{font-size:28px}
 }
+body:has(.merchant) .traceLink{display:block;text-align:center;padding:12px;background:var(--lime);border-radius:9px;font-weight:bold}
