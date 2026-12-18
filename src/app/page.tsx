@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { delay, logAttempt } from "@/lib/activity";
 import { checkout } from "@/lib/checkout";
 
 const colors = ["Cloud White / Volt","Cloud White / Cobalt","Cloud White / Coral"];
 const price = "$"+(checkout.priceCents/100).toFixed(2);
-type Step = "store"|"checkout"|"review"|"processing"|"done";
+type Step = "store"|"checkout"|"review"|"processing"|"failed"|"done";
 type Popup = "bag"|"connect"|"approve"|"receipt"|"guide"|"zoom";
 type Pair = {color:number; size:number};
 function Shoe({color}:{color:number}){
@@ -31,6 +32,7 @@ export default function Store(){
   const [color,paint]=useState(0);
   const [pair,put]=useState<Pair|null>(null);
   const [balance,fund]=useState(250);
+  const [fail,simulateFailure]=useState(false);
   const [order,record]=useState("");
   const [when,date]=useState("");
   const [angle,view]=useState(0);
@@ -41,20 +43,22 @@ export default function Store(){
     ready(true)
   },[]);
   useEffect(()=>{if(loaded){
-    if(pair && step!=="done" && step!=="processing") sessionStorage.setItem("stride-bag-v2",JSON.stringify(pair));
+    if(pair && step!=="done" && (step!=="processing" || fail)) sessionStorage.setItem("stride-bag-v2",JSON.stringify(pair));
     else sessionStorage.removeItem("stride-bag-v2")
-  }},[loaded,pair,step]);
+  }},[loaded,pair,step,fail]);
   useEffect(()=>{
     window.scrollTo(0,0);
     if(step==="processing"){
-      const timer=setTimeout(()=>setStep("done"),2400);
+      const timer=setTimeout(()=>setStep(fail?"failed":"done"),delay);
       return ()=>clearTimeout(timer);
     }
-  },[step]);
+  },[step,fail]);
   function go(next:Step){open(null);setStep(next)}
   function finish(){
-    record("STR-"+crypto.randomUUID().slice(0,6).toUpperCase());
-    date(new Date().toLocaleString());go("processing")
+    if(!pair || !ok) return;
+    const entry=logAttempt(pair,colors[pair.color],checkout.priceCents,fail?"Failed":"Confirmed");
+    record(entry.id);
+    date(new Date(entry.created).toLocaleString());go("processing")
   }
   const total=checkout.priceCents/100;
   const ok=balance>=total;
@@ -96,10 +100,11 @@ export default function Store(){
         <details><summary>View portfolio</summary><Line label="USDC" value={"$"+balance+".00"}/><Line label="Ethereum" value="$1,250.00"/><Line label="Bitcoin" value="$3,500.00"/></details>
         <Line label="Available USDC" value={balance.toFixed(2)}/><Line label="Purchase on Ethereum" value={price}/>
         <Line label={ok?"Remaining USDC":"Shortfall in USDC"} value={Math.abs(balance-total).toFixed(2)}/>
-        {ok?<button className="cta" onClick={()=>open("approve")}>Continue to pay {price} <span>→</span></button>:<p role="alert">Insufficient USDC. Choose the funded demo account to continue.</p>}
+        {ok?<button className="cta" onClick={()=>{simulateFailure(false);open("approve")}}>Continue to pay {price} <span>→</span></button>:<p role="alert">Insufficient USDC. Choose the funded demo account to continue.</p>}
         <button className="back" onClick={()=>open("connect")}>Change demo account</button>
         <button className="back" onClick={()=>go("checkout")}>Back to checkout</button></>}
       {step==="processing" && <div role="status"><div className="spinner"/><h2>Processing payment</h2><p>50 USDC submitted. Waiting for simulated confirmation on Ethereum.</p></div>}
+      {step==="failed" && <><h2>Transfer failed</h2><p>Demo transfer #{order} was declined. No funds moved.</p><button className="cta" onClick={()=>{simulateFailure(false);go("review")}}>Try again →</button></>}
       {step==="done" && <><div className="tick">✓</div><h2>Order confirmed</h2><p>Demo order #{order} · No payment or shipment was made.</p>
         <Item pair={pair}/><Line label="Paid in demo" value="50 USDC"/><Line label="Status" value="Confirmed"/>
         <button className="cta" onClick={()=>open("receipt")}>View receipt <span>↗</span></button>
@@ -113,9 +118,10 @@ export default function Store(){
       {popup==="guide" && <><h2>Size guide</h2><p>Approximate foot lengths for this demo model.</p>{[6,6.5,7,7.5,8,8.5,9,9.5,10,11].map(n=><Line key={n} label={"US "+n} value={(18+n)+" cm"}/>)}</>}
       {popup==="zoom" && <Shoe color={color}/>}
       {popup==="connect" && <><small>Mesh Link · Simulation</small><h2>Connect Coinbase</h2><p>Choose a sample account. Authentication is simulated. No login or code required.</p>
-        {[250,20].map(n=><button className="account" key={n} onClick={()=>{fund(n);go("review")}}><b>{n===250?"Funded":"Low balance"}</b> {n} USDC →</button>)}</>}
+        {[250,20].map(n=><button className="account" key={n} onClick={()=>{if(n<total && pair) logAttempt(pair,colors[pair.color],checkout.priceCents,"Blocked");fund(n);go("review")}}><b>{n===250?"Funded":"Low balance"}</b> {n} USDC →</button>)}</>}
       {popup==="approve" && <><small>Mesh Link · Simulation</small><h2>Review transfer</h2>{transfer}
         <p>No funds will move. This button simulates final approval.</p>
+        <label className="failure"><input type="checkbox" checked={fail} onChange={e=>simulateFailure(e.target.checked)}/> Simulate a failed transfer</label>
         <button className="cta" onClick={finish}>Confirm demo payment <span>→</span></button>
         <button className="back" onClick={()=>open(null)}>Cancel</button></>}
       {popup==="receipt" && pair && <><small>Simulated receipt</small><h2>#{order}</h2><p>{when}</p><Item pair={pair}/>{transfer}<button className="back" onClick={()=>open(null)}>Done</button></>}
