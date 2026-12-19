@@ -4,12 +4,12 @@ import {portfolio,session} from "@/lib/demo";
 import { delay, logAttempt,type Evidence,type Metric } from "@/lib/activity";
 import { checkout } from "@/lib/checkout";
 
-import {colors,sizes,count,cost,addPair,type Pair} from "@/lib/bag";
+import {colors,sizes,count,cost,maxPerLine,addPair,type Pair} from "@/lib/bag";
 const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 type Step = "store"|"checkout"|"review"|"processing"|"failed"|"done";
 type Popup = "bag"|"connect"|"approve"|"receipt"|"guide"|"zoom";
-function Quantity({value,change,label}:{value:number;change:(v:number)=>void;label:string}){
-  return <span className="counter"><button aria-label={"Decrease quantity "+label} disabled={value===1} onClick={()=>change(value-1)}>−</button><b aria-live="polite">{value}</b><button aria-label={"Increase quantity "+label} disabled={value>=1000000} onClick={()=>change(value+1)}>+</button></span>
+function Quantity({value,change,label,max=maxPerLine}:{value:number;max?:number;change:(v:number)=>void;label:string}){
+  return <span className="counter"><button aria-label={"Decrease quantity "+label} disabled={value<=1} onClick={()=>change(value-1)}>−</button><b aria-live="polite">{value}</b><button aria-label={"Increase quantity "+label} disabled={value>=max} onClick={()=>change(value+1)}>+</button></span>
 }
 function Shoe({color}:{color:number}){
   return <img src="/aero.png" className={"shoe tone"+color} alt={"Aero Runner 01 in "+colors[color]}/>;
@@ -71,7 +71,8 @@ export default function Store(){
   const [loaded,ready]=useState(false);
   useEffect(()=>{
     const saved=sessionStorage.getItem("stride-bag-v2");
-    if(saved){const item=JSON.parse(saved);const bag=Array.isArray(item)?item:[{...item,qty:1}];put(bag);if(bag.length){choose(bag[0].size);paint(bag[0].color)}}
+    if(saved){const item=JSON.parse(saved);const bag:Pair[]=Array.isArray(item)?item:[{...item,qty:1}];
+      put(bag.map(p=>({...p,qty:Math.min(p.qty,maxPerLine)})));if(bag.length){choose(bag[0].size);paint(bag[0].color)}}
     ready(true)
   },[]);
   useEffect(()=>{if(loaded){
@@ -92,6 +93,9 @@ export default function Store(){
     record(entry.id);
     date(new Date(entry.created).toLocaleString());go("processing")
   }
+  const inBag=items.find(p=>p.color===color&&p.size===size)?.qty??0;
+  const remaining=maxPerLine-inBag;
+  const toAdd=Math.min(qty,remaining);
   const total=cost(items)/100;
   const price=dollars(cost(items));
   const decision=evidence?.decision;
@@ -102,7 +106,7 @@ export default function Store(){
     return <div className="orderLine" key={label}>
       <Item pair={pair}/>
       {popup==="bag"&&<div className="editLine">
-        <Quantity value={pair.qty} label={label} change={qty=>put(items.map(p=>p===pair?{...p,qty}:p))}/>
+        <Quantity value={pair.qty} label={label} change={qty=>{setQty(1);put(items.map(p=>p===pair?{...p,qty}:p))}}/>
         <button className="link" aria-label={"Remove "+label} onClick={()=>put(items.filter(p=>p!==pair))}>Remove</button>
       </div>}
     </div>
@@ -127,11 +131,22 @@ export default function Store(){
           <p>Lightweight mesh, a cushioned sole and a reflective finish. Built for daily miles on city streets.</p>
           <hr/>
           <b>Color</b>　{colors[color]}
-          <div className="swatches">{colors.map((c,i)=><button key={c} aria-label={c} aria-pressed={i===color} onClick={()=>paint(i)}><Shoe color={i}/></button>)}</div>
+          <div className="swatches">{colors.map((c,i)=><button key={c} aria-label={c} aria-pressed={i===color} onClick={()=>{paint(i);setQty(1)}}><Shoe color={i}/></button>)}</div>
           <div className="line"><b>Select size (US)</b><button className="link" onClick={()=>open("guide")}>Size guide</button></div>
-          <div className="sizes">{sizes.map(n=><button key={n} aria-pressed={size===n} onClick={()=>choose(n)}>{n}</button>)}</div>
-          <div className="line"><b>Quantity</b><Quantity value={qty} change={setQty} label="for selected pair"/></div>
-          <button className="cta" onClick={()=>{put(addPair(items,{size,color,qty}));setQty(1);open("bag")}}>Add to bag <span>{dollars(qty*checkout.priceCents)} →</span></button>
+          <div className="sizes">{sizes.map(n=><button key={n} aria-pressed={size===n} onClick={()=>{choose(n);setQty(1)}}>{n}</button>)}</div>
+          <div className="line">
+            <b>Quantity</b>
+            {remaining>0?<Quantity value={toAdd} max={remaining} change={setQty} label="for selected pair"/>:<b>{inBag} in bag</b>}
+          </div>
+          <div style={{fontSize:13,color:"#50564e"}} aria-live="polite">
+            Limit {maxPerLine} per size and color{inBag&&remaining>0?" · "+inBag+" in bag":""}
+          </div>
+          {remaining>0?<button className="cta" onClick={()=>{
+            put(addPair(items,{size,color,qty:toAdd}));
+            setQty(1);
+            open("bag");
+          }}>Add to bag <span>{dollars(toAdd*checkout.priceCents)} →</span></button>
+          :<button className="cta" onClick={()=>open("bag")}>View bag <span>→</span></button>}
           <div className="trust">Free shipping　 ·　 Pay with crypto via <b>Mesh</b></div>
         </div>
       </section>

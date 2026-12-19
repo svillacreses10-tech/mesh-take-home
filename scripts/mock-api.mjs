@@ -28,3 +28,10 @@ for(const [qty,eligible] of [[5,true],[6,false]]){
   assert.equal((await demo("holdings",{...cart,amount:1})).status,400);
 }
 console.log("PASS mixed cart, exact balance, shortfall and invalid price");
+const pair={size:8,color:0,qty:10};
+for(const [items,expected] of [[[pair],200],[[pair,{...pair,color:2}],200],[[{...pair,qty:11}],400],[[pair,pair],400]]){
+  const cart={accessToken:"demo-funded",items};
+  assert.equal((await demo("holdings",cart)).status,expected);
+  assert.equal((await demo("link",{purpose:"payment",...cart})).status,expected===200?409:400);
+}
+console.log("PASS quantity cap and duplicate-line protection");

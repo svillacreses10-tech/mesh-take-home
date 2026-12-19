@@ -31,3 +31,13 @@ test("invalid sandbox carts and mixed-mode credentials fail before any request",
   assert.equal(await assessCart(api,"mock","holdings",{accessToken:account.accessToken,items}),null);
   assert.equal(await assessCart(api,"sandbox","payment",{purpose:"payment"}),null);
 });
+test("both modes reject over-limit, fractional and duplicate lines",async()=>{
+  const pair={size:7,color:1,qty:10};
+  for(const mode of ["mock","sandbox"]){
+    const api=client(sandbox,()=>assert.fail("invalid cart reached provider"));
+    const accessToken=mode==="mock"?"demo-funded":account.accessToken;
+    for(const lines of [[pair,pair],[{...pair,qty:11}],[{...pair,qty:1.5}]]){
+      assert.equal(await assessCart(api,mode,"holdings",{accessToken,items:lines}),null);
+    }
+  }
+});

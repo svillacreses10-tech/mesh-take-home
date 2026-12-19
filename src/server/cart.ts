@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {colors,cost,sizes} from "../lib/bag.ts";
+import {colors,cost,sizes,maxPerLine} from "../lib/bag.ts";
 import {coinbaseType,type client} from "./mesh.ts";
 
 const demoToken=z.enum(["demo-funded","demo-low"]);
@@ -13,8 +13,9 @@ const sandboxAccount=z.object({
 const items=z.array(z.object({
   size:z.number().refine(n=>sizes.includes(n)),
   color:z.int().min(0).max(colors.length-1),
-  qty:z.int().positive().max(1000000)
-}).strict()).min(1).max(colors.length*sizes.length);
+  qty:z.int().positive().max(maxPerLine)
+}).strict()).min(1).max(colors.length*sizes.length)
+  .refine(lines=>new Set(lines.map(p=>p.color+"-"+p.size)).size===lines.length);
 
 // The only outputs are allowlisted positions and the server's pricing decision.
 export async function assessCart(api:ReturnType<typeof client>,mode:"mock"|"sandbox",

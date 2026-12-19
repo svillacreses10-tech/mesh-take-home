@@ -24,3 +24,11 @@ test("mixed bag merges matching pairs and credits one payment after ten seconds"
   assert.equal(events[4].input.transferOptions.toAddresses[0].amount,150);
   assert.equal(events.at(-1).output.confirmedVolumeAdded,150);
 });
+test("same size and color cannot exceed ten across repeated additions",()=>{
+  const pair={size:7,color:1,qty:1};
+  const full=addPair([{...pair,qty:9}],pair);
+  assert.equal(full[0].qty,10);
+  assert.deepEqual(addPair(full,pair),full);
+  assert.equal(addPair(full,{...pair,color:2}).length,2);
+  assert.equal(addPair([],{...pair,qty:11}).length,0);
+});

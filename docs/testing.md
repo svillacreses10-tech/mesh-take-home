@@ -15,6 +15,8 @@ Run the [storefront](https://mesh-take-home.vercel.app/) or use the [local setup
 | Exact balance | Choose Funded with five pairs | 250 USDC covers the order with zero remaining | $250 on confirmation |
 | Above balance | Choose Funded with six pairs | 300 USDC required. Shortfall of 50 USDC. | $0 |
 
+**Quantity limit.** Add nine of one size and color, then add one more of the same variant. The bag should show one line with ten pairs. The plus button stops at ten and the product action changes to View bag. A different size or color has its own limit. This limit is separate from the account balance check.
+
 **Trace a payment.** Open a Merchant row and follow its link to Developer. Compare the amount and status. Search for part of the reference, use **Next match** if several records match, then select **View latest checkout**. Select a step in the event timeline and switch to Architecture to see the same step highlighted.
 
 **Reset deliberately.** Merchant → Reset demo data clears all demo transaction history for this site in the current browser. The bag is preserved. Use a separate browser profile for a clean demonstration without clearing existing examples.

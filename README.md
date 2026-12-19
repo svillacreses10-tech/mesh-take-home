@@ -4,7 +4,7 @@
 
 STRIDE follows a $50 sneaker purchase from the shopper’s bag to the merchant’s payment history. A developer can open the same checkout by reference ID and see why it succeeded, stopped before submission, or failed after approval.
 
-> **V0.5.3 · Simulation**
+> **V0.5.4 · Simulation**
 > The browser calls a working STRIDE backend that prices the bag and checks a sample USDC balance. Coinbase sign-in, Mesh responses, transfers and webhooks are simulated. No credentials or real funds are needed. End-to-end Mesh sandbox verification is pending.
 
 ![STRIDE storefront showing the $50 Aero Runner, size, color and quantity controls](docs/screenshots/store.png)
