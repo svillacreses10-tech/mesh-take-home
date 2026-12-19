@@ -1,59 +1,45 @@
-# mesh-take-home
-Mesh Solutions Architect take-home assessment
+# STRIDE. | Crypto checkout with Mesh
 
-# STRIDE
-Mesh sandbox interview preview. Node 24 and pnpm 11.25.0.
+[Try the storefront](https://mesh-take-home.vercel.app/) · [Merchant dashboard](https://mesh-take-home.vercel.app/merchant) · [Developer console](https://mesh-take-home.vercel.app/developer)
 
-## Run
-From this folder, run `pnpm install --frozen-lockfile` on a fresh checkout and `pnpm dev`.
-Open http://127.0.0.1:3000. Stop with Ctrl+C.
+STRIDE follows a $50 sneaker purchase from the shopper’s bag to the merchant’s payment history. A developer can open the same checkout by reference ID and see why it succeeded, stopped before submission, or failed after approval.
 
-- / displays the $50 Aero Runner concept.
-- /merchant shows the simulated payments and blocked checkouts recorded in this browser.
-- /developer reconstructs example events from those browser records. Credential checks appear only in local development.
-- /api/health reports app health in production. It does not verify Mesh connectivity.
+> **V0.5.3 · Simulation**
+> The browser calls a working STRIDE backend that prices the bag and checks a sample USDC balance. Coinbase sign-in, Mesh responses, transfers and webhooks are simulated. No credentials or real funds are needed. End-to-end Mesh sandbox verification is pending.
 
-## Verify
-Run `pnpm test`, `pnpm typecheck`, `pnpm build`, then `pnpm smoke`.
-The smoke test starts a temporary loopback server and checks the four routes.
+![STRIDE storefront showing the $50 Aero Runner, size, color and quantity controls](docs/screenshots/store.png)
 
-## Deploy to Vercel
+## Follow one payment
 
-1. Import the GitHub repository into Vercel and select the main branch.
-2. Keep the root directory at the repository root and the framework set to Next.js.
-3. Leave install, build and output settings at their defaults. The repository supplies the commands in vercel.json and selects Node 24 in package.json.
-4. Deploy without environment variables. The current preview does not use Mesh credentials, a database or webhooks.
-5. Open /, /merchant and /developer. Verify that /api/health returns HTTP 200 with `{"environment":"sandbox","status":"ok"}`.
+1. **Shopper** — Add one Aero Runner 01 to the bag. Continue to checkout, select **Connect with Mesh**, then **Funded**. Expand **View portfolio** to see the sample holdings. Continue and confirm the 50 USDC demo payment.
+2. **Merchant** — Open **Merchant** in the same browser. The transaction stays pending for ten seconds. Once confirmed, it adds $50 to confirmed volume. Open the row to see the items and payment history.
+3. **Developer** — Choose **Inspect in Developer console** from the transaction. Select **Balance check** to see the backend decision. Switch to **Architecture** to follow the same step across systems.
 
-The preview requests no search indexing. Anyone with access to the URL can still view it unless you enable deployment protection in Vercel.
-Keep real customer data out of the demo. The storefront simulates both checkout and the Coinbase connection.
+For a useful contrast, repeat the purchase with **Simulate a failed transfer** checked. Open **Transfer update**. The simulated webhook received HTTP 200 while the transfer failed. The merchant’s confirmed volume stays unchanged.
 
-## Configuration
-Copy .env.example to .env.local when sandbox access is available. Use only sandbox values.
-Never commit tokens, secrets, or raw connection payloads. No credentials are required for the preview.
-The readiness check tests presence only. It makes no requests to Mesh.
-
-## V0.5.2 local integration preparation
-
-In Developer, expand **Backend validation · Local mock** and select **Run mock backend check**. This rehearsal uses generated test credentials and an in-memory database. It cannot call Mesh or change storefront data. With the local dev server running on port 3000 in mock mode, run `node scripts/mock-api.mjs` for HTTP checks.
-
-The storefront and console remain simulations even if the backend mode changes. Each $50 pair is grouped by size and color. The mock server prices the bag, checks USDC while retrieving holdings, and checks again when preparing a payment. The low account holds only 20 USDC. One order creates one payment with a ten-second pending period. Only confirmed payments add to volume. Search Developer by any part of a reference. The separate local sandbox preparation and rehearsal still use the fixed one-pair test case.
-
-Browser requests with X-Stride-Demo set to 1 use stateless mock link and holdings routes in development and production. The console measures these browser round trips and models the corresponding Mesh payloads. A funded purchase starts a connection session and a separate payment session. Older records have no measurements. All other integration POST requests return 404 in production builds. Use the same local origin and JSON requests from the browser for the first three routes.
-
-| Route | Purpose |
+| [Merchant](docs/screenshots/merchant.png) | [Developer](docs/screenshots/developer.png) |
 | --- | --- |
-| /api/mesh/check | Rehearse mock responses, an altered webhook, a valid one and a duplicate. |
-| /api/mesh/link | Send only a purpose of connect or payment. The server supplies the anonymous shopper ID, creates a payment reference and fixes the 50 USDC Ethereum destination for payments. A Link token alone does not move funds. |
-| /api/mesh/holdings | Supply accessToken from the connected account. In mock mode use demo-funded or demo-low. Returns filtered positions. Holdings alone do not guarantee withdrawal eligibility. |
-| /api/mesh/webhook | Accept a signed transfer notification in sandbox mode. Match the shopper, payment reference, provider, asset, network and destination. Check the delivered amount on success. |
+| ![Four sample checkouts with two confirmed payments totaling $200](docs/screenshots/merchant.png) | ![A declined transfer alongside a successful webhook acknowledgement](docs/screenshots/developer.png) |
 
-The default backend mode is mock. In local sandbox mode, set MESH_MODE=sandbox with a client ID and sandbox key in .env.local. Use the optional Coinbase integration ID only after verifying it in the sandbox. Payment sessions also require the webhook secret. Keep the dev server private. To test delivery, forward only the webhook path through an HTTPS endpoint.
+These previews use sample orders. A new browser starts empty. Keep all three views on the same site because local and hosted histories are separate.
 
-The local SQLite ledger under data/ stores payment references, states and delivery IDs. It is separate from browser demo history. The hosted integration needs shared durable storage, authenticated sessions, order-level retry protection and a status lookup for missed webhooks before enabling these routes. No automatic fulfillment is enabled.
+## Run locally
 
-## Next milestone
+Use Node.js 24 and pnpm 11.25.0. Run these commands from the repository root.
 
-Connect the Web SDK, validate the Coinbase provider and account fields, confirm sandbox fees, then verify a complete purchase with real sandbox callbacks. Inspect actual pending and failed payloads before relaxing any field requirements. Replace the simulated activity with redacted server events.
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-See [Link tokens](https://docs.meshconnect.com/build/fetch-link-token), [holdings](https://docs.meshconnect.com/api-reference/portfolio/get-holdings) and [webhooks](https://docs.meshconnect.com/resources/webhooks).
+Open [STRIDE on localhost](http://127.0.0.1:3000/). Leave the default mock configuration in place. Stop the server with Ctrl+C.
+
+## Explore the implementation
+
+| Guide | What to look for |
+| --- | --- |
+| [Architecture](docs/architecture.md) | Which component makes each decision and why a blocked checkout differs from a failed payment |
+| [Mesh integration](docs/integration.md) | Endpoint mapping, local configuration and remaining sandbox work |
+| [Testing and deployment](docs/testing.md) | Reproducible checkout scenarios, automated checks and Vercel setup |
+
+The Next.js routes live in [src/app](src/app). [Shared TypeScript modules](src/lib) define bag pricing, payment configuration and activity history. [Server modules](src/server) isolate the Mesh client and webhook rehearsal. [Tests](tests) cover pricing, payment states, request construction and notification handling.

@@ -1,0 +1,55 @@
+# Testing and deployment
+
+[Overview](../README.md) · [Architecture](architecture.md) · [Integration](integration.md)
+
+## Quick demo checks
+
+Run the [storefront](https://mesh-take-home.vercel.app/) or use the [local setup](../README.md#run-locally). Check the current confirmed volume before testing. The amounts below are changes to that total.
+
+| Scenario | Action | Expected result | Volume added |
+| --- | --- | --- | --- |
+| One pair | Choose Funded, then confirm | Pending for ten seconds, then Confirmed | $50 |
+| Low balance | Choose Low balance with one pair | Only 20 USDC in the portfolio. Shortfall of 30 USDC. Blocked before submission. | $0 |
+| Declined withdrawal | Choose Funded and select Simulate a failed transfer before confirming | Pending, then Failed. Transfer update shows an acknowledged notification and a declined payment. | $0 |
+| Mixed order | Add one Cobalt pair and two Coral pairs, then pay with Funded | Merchant shows one transaction with two item lines and three pairs | $150 |
+| Exact balance | Choose Funded with five pairs | 250 USDC covers the order with zero remaining | $250 on confirmation |
+| Above balance | Choose Funded with six pairs | 300 USDC required. Shortfall of 50 USDC. | $0 |
+
+**Trace a payment.** Open a Merchant row and follow its link to Developer. Compare the amount and status. Search for part of the reference, use **Next match** if several records match, then select **View latest checkout**. Select a step in the event timeline and switch to Architecture to see the same step highlighted.
+
+**Reset deliberately.** Merchant → Reset demo data clears all demo transaction history for this site in the current browser. The bag is preserved. Use a separate browser profile for a clean demonstration without clearing existing examples.
+
+## Automated checks
+
+From the repository root after installing dependencies, run the following commands.
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm smoke
+```
+
+| Check | Evidence |
+| --- | --- |
+| TypeScript | Checks application types without emitting files |
+| [Node tests](../tests) | Tests checkout configuration, amount handling, state transitions, mock transport, request shapes and webhook safeguards |
+| Production build | Compiles the Next.js app using webpack |
+| [Smoke test](../scripts/smoke.mjs) | Starts a temporary production server on loopback. Checks the storefront, both dashboards, health, hosted mock routes and local-only route restrictions. |
+
+For [local HTTP checks](../scripts/mock-api.mjs), run `pnpm dev` on port 3000 in default mock mode. From a second terminal run `node scripts/mock-api.mjs`. This covers invalid requests, origin checks, sample portfolios, mixed bags and the exact-balance boundary.
+
+## What the six backend checks prove
+
+In local development, choose **Developer → Backend validation · Local mock → Run mock backend check**. The [rehearsal](../src/server/rehearse.ts) verifies separate tokens, two balances, the $50 payment configuration, rejection of a modified notification, matching a signed notification and ignoring a duplicate delivery. It uses an in-memory database and generated test credentials. It leaves merchant totals unchanged.
+
+**Sandbox readiness** reports credential presence locally. Passing mock checks does not establish connectivity. Track real sandbox evidence using the [acceptance checklist](integration.md#sandbox-acceptance-checklist).
+
+## Deploy the mock preview
+
+1. Import the repository in Vercel with the repository root as the project root and Next.js as the framework.
+2. Use Node.js 24. [vercel.json](../vercel.json) defines the install and build commands. No Mesh credentials or database are required.
+3. After deployment, open Store, Merchant and Developer on the same origin. Verify one simulated checkout and inspect the matching reference.
+4. Check `GET /api/health` for HTTP 200. The endpoint reports application health only.
+
+The deployment requests no search indexing. Anyone with the URL may still have access unless deployment protection is enabled. Use synthetic data only.
