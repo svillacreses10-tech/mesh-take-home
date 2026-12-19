@@ -22,7 +22,19 @@ test("webhook delivery is distinct from transfer success",()=>{
 test("a demo withdrawal limit is distinct from a balance shortfall",()=>{
   const {events}=trace({...row,result:"Failed"},delay);
   assert.equal(events[3].result,"Passed");
-  assert.equal(events[5].input.reason,"DEMO_WITHDRAWAL_LIMIT");
+  assert.equal(events[5].input.TransferStatus,"Failed");
   assert.equal(events[5].result,"200 OK");
   assert.equal(events[6].output.confirmedVolumeAdded,0);
+});
+test("measured checkout separates the two sessions and redacts examples",()=>{
+  const metric={ms:17,status:200,secret:"secret-value"};
+  const evidence={connect:metric,holdings:metric,payment:metric,transactionId:"tx",positions:[{symbol:"USDC",amount:250,marketValue:250}]};
+  const {events}=trace({...row,evidence},delay);
+  assert.equal(events.length,8);
+  assert.deepEqual(events.filter(e=>e.local).map(e=>e.local.path),["POST /api/mesh/link","POST /api/mesh/holdings","POST /api/mesh/link"]);
+  assert.equal(events[0].input.transferOptions,undefined);
+  assert.equal(events[4].input.transferOptions.transactionId,events[6].input.TransactionId);
+  assert.equal(events[2].local.ms,17);
+  assert.doesNotMatch(JSON.stringify(events),/secret-value|\/demo\//);
+  assert.ok(trace(row,delay).events.every(e=>!e.local));
 });

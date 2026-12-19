@@ -1,4 +1,5 @@
 "use client";
+import {colors,count} from "@/lib/bag";
 import "./merchant.css";
 import Link from "next/link";
 import {useEffect,useState,useRef} from "react";
@@ -11,6 +12,8 @@ const day=(ms:number)=>new Date(ms).toLocaleDateString("en-US",{month:"short",da
 function Details({entry,now}:{entry:Entry;now:number}){
   const state=statusOf(entry,now);
   const blocked=state==="Blocked";
+  const items=entry.items??[{size:entry.size,color:entry.color,qty:1}];
+  const pairs=count(items);
   const events=[
     "Coinbase account connected",
     blocked?"Insufficient USDC · Checkout blocked":"USDC balance verified",
@@ -21,7 +24,8 @@ function Details({entry,now}:{entry:Entry;now:number}){
     <small>Simulated {blocked?"checkout":"payment"} · {day(entry.created)}</small>
     <h2>{entry.id}</h2>
     <div className="line"><strong>{dollars(entry.cents)}</strong><span className={"pill "+state}>{state}</span></div>
-    <div className="item"><img src="/aero.png" alt="" className={"shoe tone"+entry.color}/><div><b>Aero Runner 01</b><p>{entry.variant} · US {entry.size}</p></div></div>
+    <h3>Order details · {pairs} {pairs===1?"pair":"pairs"}</h3>
+    {items.map(p=><div className="orderLine" key={p.color+"-"+p.size}><div className="item"><img src="/aero.png" alt="" className={"shoe tone"+p.color}/><div><b>Aero Runner 01</b><p>{colors[p.color]} · US {p.size}</p><p>{p.qty} × {dollars(entry.cents/pairs)}</p></div><b>{dollars(entry.cents*p.qty/pairs)}</b></div></div>)}
     <div className="line">Payment source <b>Coinbase</b></div>
     <div className="line">Asset / Network <b>USDC / Ethereum</b></div>
     <h3>Event timeline</h3>

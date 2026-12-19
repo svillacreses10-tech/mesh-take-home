@@ -10,3 +10,17 @@ test("only confirmed payments add to merchant volume",()=>{
   assert.deepEqual(totals(rows,100+delay),{Blocked:1,Pending:0,Failed:1,Confirmed:1,cents:5000});
   assert.equal(totals([],100).cents,0);
 });
+import {addPair,cost} from "../src/lib/bag.ts";
+import {trace} from "../src/lib/activity.ts";
+test("mixed bag merges matching pairs and credits one payment after ten seconds",()=>{
+  const pair={color:0,size:7,qty:1};
+  const items=addPair([pair,{...pair,color:1}],pair);
+  assert.deepEqual(items.map(p=>p.qty),[2,1]);
+  const row={id:"STR-TEST",created:0,result:"Confirmed",items,cents:cost(items),evidence:{positions:[{symbol:"USDC",amount:250}],decision:{eligible:true,shortfall:0},payment:{ms:10,status:200},transactionId:"tx"}};
+  assert.equal(totals([row],9999).cents,0);
+  assert.deepEqual(totals([row],10000),{Confirmed:1,Pending:0,Failed:0,Blocked:0,cents:15000});
+  const {events}=trace(row,10000);
+  assert.equal(events[3].kind,"Backend");
+  assert.equal(events[4].input.transferOptions.toAddresses[0].amount,150);
+  assert.equal(events.at(-1).output.confirmedVolumeAdded,150);
+});

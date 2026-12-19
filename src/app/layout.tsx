@@ -7,6 +7,6 @@ export default function Layout({children}:{children:React.ReactNode}){
       <nav><Link href="/">Store</Link><Link href="/merchant">Merchant</Link><Link href="/developer">Developer</Link></nav>
       <span className="tag">● Demo mode</span></header>
     <main>{children}</main>
-    <footer><span>STRIDE. / V0.4.2</span><span>Simulated payments · No real funds</span></footer>
+    <footer><span>STRIDE. / V0.5.2</span><span>Simulated payments · No real funds</span></footer>
   </body></html>
 }

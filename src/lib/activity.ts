@@ -1,8 +1,15 @@
+import {colors,type Pair,type Decision} from "./bag.ts";
+import {linkBody} from "./link.ts";
+export type Metric={ms:number;status:number};
+export type Position={symbol:string;amount:number;marketValue:number};
+export type Evidence={decision?:Decision;connect:Metric;holdings:Metric;positions:Position[];payment?:Metric;transactionId?:string};
 export const key = "stride.demo.activity.v3";
-export const delay = 5000;
+export const delay = 10000;
 export type Result = "Confirmed" | "Blocked" | "Failed";
 export type Entry = {
   id: string;
+  items?:Pair[];
+  evidence?:Evidence;
   created: number;
   result: Result;
   size: number;
@@ -26,9 +33,9 @@ export function historyRows(): Entry[] {
   const json = localStorage.getItem(key);
   return json ? JSON.parse(json) : [];
 }
-export function logAttempt(pair:{size:number;color:number},variant:string,cents:number,result:Result) {
+export function logAttempt(items:Pair[],result:Result,evidence:Evidence) {
   const entry:Entry = {
-    ...pair, variant, cents, result, created:Date.now(),
+    items, size:items[0].size,color:items[0].color, evidence, variant:colors[items[0].color], cents:evidence.decision!.amount*100, result, created:Date.now(),
     id:(result==="Blocked"?"CHK-":"STR-")+crypto.randomUUID().slice(0,8).toUpperCase()
   };
   localStorage.setItem(key, JSON.stringify([entry,...historyRows()]));
@@ -40,40 +47,49 @@ export function trace(entry: Entry, now: number) {
   const state = statusOf(entry, now);
   const blocked = state === "Blocked";
   const amount = entry.cents / 100;
-  const balance = blocked ? 20 : 250;
-  const ref = entry.id;
+  const data=entry.evidence;
+  const positions=data?.positions.map(({symbol,amount,marketValue})=>({symbol,amount,marketValue}))??[{symbol:"USDC",amount:blocked?20:250,marketValue:blocked?20:250}];
+  const balance=positions.find(p=>p.symbol==="USDC")!.amount;
+  const ref = data?.transactionId??entry.id;
   const source = "Coinbase";
   const asset = "USDC";
   const events: {
-    label:string; kind:string; action:string; result:string;
+    local?:{path:string;ms:number;status:number}; label:string; kind:string; action:string; result:string;
     input:Record<string,unknown>; output:Record<string,unknown>;
   }[] = [];
   function add(label:string,kind:string,action:string,result:string,
-    input:Record<string,unknown>,output:Record<string,unknown>){
-    events.push({label,kind,action,result,input,output});
+    input:Record<string,unknown>,output:Record<string,unknown>,metric?:Metric){
+    const local=metric?{path:"POST /api/mesh/"+(action.endsWith("/get")?"holdings":"link"),ms:metric.ms,status:metric.status}:undefined;
+    events.push({local,label,kind,action,result,input,output});
   }
-  add("Link session","API","POST /demo/link","200 OK",
-    {source,mode:"connect"},{linkToken:"[redacted]"});
+  function link(label:string,metric?:Metric,transactionId?:string){
+    add(label,"API","POST /api/v1/linktoken","200 OK",linkBody("[redacted]",transactionId,undefined,amount),
+      {status:"ok",content:{linkToken:"[redacted]"}},metric);
+  }
+  link("Link session",data?.connect);
   add("Account connected","SDK","onIntegrationConnected","Connected",
-    {source},{source,accessToken:"[redacted]"});
-  add("Holdings retrieved","API","POST /demo/holdings","200 OK",
-    {source,authToken:"[redacted]"},{asset,available:balance});
-  add("Balance check","App","validateBalance",blocked?"Blocked":"Passed",
-    {asset,amount,available:balance},blocked?{reason:"INSUFFICIENT_USDC",shortfall:amount-balance}:{eligible:true});
+    {source},{accessToken:{brokerType:"coinbase",brokerTokens:[{accessToken:"[redacted]"}]}});
+  add("Holdings retrieved","API","POST /api/v1/holdings/get","200 OK",
+    {authToken:"[redacted]",includeMarketValue:true},
+    {status:"ok",content:{type:"coinbase",status:"succeeded",cryptocurrencyPositions:positions}},data?.holdings);
+  add("Balance check",data?.decision?"Backend":"App","validateBalance",blocked?"Blocked":"Passed",
+    {asset,amount,available:balance},data?.decision?{eligible:data.decision.eligible,shortfall:data.decision.shortfall}:blocked?{reason:"INSUFFICIENT_USDC",shortfall:amount-balance}:{eligible:true});
   if(!blocked){
+    if(data?.payment)link("Payment session",data.payment,ref);
     add("Payment submitted","SDK","onTransferFinished","Submitted",
       {transactionId:ref,asset,amount,network:"Ethereum"},{status:"Pending"});
     if(state!=="Pending"){
       const failed=state==="Failed";
-      add("Transfer update","Webhook","POST /demo/webhook","200 OK",
-        {transactionId:ref,status:failed?"Failed":"Succeeded",...(failed?{reason:"DEMO_WITHDRAWAL_LIMIT"}:{})},
+      add("Transfer update","Webhook","POST /api/mesh/webhook","200 OK",
+        {EventId:"demo-"+entry.id,TransactionId:ref,TransferStatus:failed?"Failed":"Succeeded",
+          Chain:"Ethereum",Token:asset,SourceAccountProvider:source,...(failed?{}:{DestinationAmount:amount})},
         {received:true,orderStatus:state});
       add(failed?"Payment failed":"Order confirmed","App","reconcilePayment",state,
         {transactionId:ref,amount,asset},{fulfill:!failed,confirmedVolumeAdded:failed?0:amount});
     }
   }
   const message = {
-    Blocked:"The account was "+(amount-balance)+" USDC short. No transfer was submitted. Ask the shopper to switch accounts.",
+    Blocked:"The account was "+(amount-balance)+" USDC short. No transfer was submitted. Reduce the order or use another account.",
     Failed:"Simulated withdrawal limit exceeded. Coinbase declined the transfer despite sufficient funds. The order remains unfulfilled.",
     Pending:"Waiting for a transfer update. Keep the order on hold and avoid a second payment.",
     Confirmed:"The transfer succeeded. The order and merchant total both reflect the "+amount+" USDC payment."

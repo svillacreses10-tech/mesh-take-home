@@ -1,0 +1,63 @@
+import {createHmac,timingSafeEqual} from "node:crypto";
+import {DatabaseSync} from "node:sqlite";
+import {mkdirSync} from "node:fs";
+import {z} from "zod";
+import {checkout} from "../lib/checkout.ts";
+
+export function validSignature(raw:Uint8Array,header:string|null,secret:string){
+  if(!secret.trim() || !header || !/^[A-Za-z0-9+/]{43}=$/.test(header))return false;
+  const expected=createHmac("sha256",secret).update(raw).digest("base64");
+  return timingSafeEqual(Buffer.from(expected),Buffer.from(header));
+}
+const event=z.object({
+  EventId:z.string().min(1),TransactionId:z.string().min(1),TransferId:z.string().min(1),
+  UserId:z.string().min(1),Timestamp:z.number().int().nonnegative(),
+  TransferStatus:z.enum(["Pending","Succeeded","Failed"]),
+  Chain:z.string(),Token:z.string(),DestinationAddress:z.string(),
+  DestinationAmount:z.number().optional(),SourceAccountProvider:z.string()
+});
+export function database(storage:"mock"|"sandbox"|"memory"){
+  if(storage!=="memory")mkdirSync("data",{recursive:true});
+  const db=new DatabaseSync(storage==="memory"?":memory:":"data/"+storage+".sqlite");
+  db.exec(`PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS attempts(
+      id TEXT PRIMARY KEY, shopper TEXT NOT NULL, transfer TEXT UNIQUE,
+      state TEXT NOT NULL DEFAULT 'Created', updated INTEGER NOT NULL DEFAULT -1);
+    CREATE TABLE IF NOT EXISTS deliveries(id TEXT PRIMARY KEY);`);
+  return db;
+}
+export function register(db:DatabaseSync,id:string,user:string){
+  db.prepare("INSERT INTO attempts(id,shopper) VALUES (?,?)").run(id,user);
+}
+export function receive(db:DatabaseSync,raw:Uint8Array,header:string|null,secret:string){
+  if(!validSignature(raw,header,secret))return "unauthorized";
+  let input:unknown;
+  try{input=JSON.parse(Buffer.from(raw).toString("utf8"))}catch{return "invalid"}
+  const parsed=event.safeParse(input);
+  if(!parsed.success)return "invalid";
+  const e=parsed.data;
+  db.exec("BEGIN IMMEDIATE");
+  try{
+    const result=apply(db,e);
+    db.exec("COMMIT");
+    return result;
+  }catch(error){db.exec("ROLLBACK");throw error}
+}
+function apply(db:DatabaseSync,e:z.infer<typeof event>){
+  if(db.prepare("SELECT id FROM deliveries WHERE id=?").get(e.EventId))return "duplicate";
+  const row=db.prepare("SELECT * FROM attempts WHERE id=?").get(e.TransactionId);
+  if(!row || row.shopper!==e.UserId || (row.transfer && row.transfer!==e.TransferId)
+    || e.Token!==checkout.asset || e.Chain.toLowerCase()!==checkout.network.toLowerCase()
+    || e.SourceAccountProvider.toLowerCase()!==checkout.source.toLowerCase()
+    || e.DestinationAddress.toLowerCase()!==checkout.destination.toLowerCase()
+    || (e.TransferStatus==="Succeeded" && e.DestinationAmount!==checkout.priceCents/100)
+    || db.prepare("SELECT id FROM attempts WHERE transfer=? AND id<>?").get(e.TransferId,e.TransactionId))
+    return "mismatch";
+  db.prepare("INSERT INTO deliveries VALUES (?)").run(e.EventId);
+  if(row.state==="Succeeded" || e.Timestamp<Number(row.updated)
+    || (e.TransferStatus==="Pending" && row.state==="Failed")
+    || (e.Timestamp===row.updated && row.state!=="Pending"))return "ignored";
+  db.prepare("UPDATE attempts SET transfer=?, state=?, updated=? WHERE id=?")
+    .run(e.TransferId,e.TransferStatus,e.Timestamp,e.TransactionId);
+  return "accepted";
+}

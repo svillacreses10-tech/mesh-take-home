@@ -25,4 +25,26 @@ try {
     if(path==="/api/health") assert.deepEqual(JSON.parse(body),{environment:"sandbox",status:"ok"});
     console.log("PASS",path);
   }
+  for(const [path,data] of [["link",{purpose:"connect"}],["link",{purpose:"payment"}],["holdings",{accessToken:"demo-low"}]]){
+    if(data.purpose!=="connect")Object.assign(data,{items:[{size:7,color:1,qty:3}],accessToken:data.accessToken??"demo-funded"});
+    const options={method:"POST",headers:{origin:base,"Content-Type":"application/json"},body:JSON.stringify(data)};
+    const endpoint=base+"/api/mesh/"+path;
+    assert.equal((await fetch(endpoint,options)).status,404);
+    options.headers["X-Stride-Demo"]="1";
+    const r=await fetch(endpoint,options);
+    assert.equal(r.status,200);
+    const body=await r.json();
+    assert.equal(body.mode,"mock");
+    if(data.purpose==="payment")assert.ok(body.transactionId);
+    if(path==="holdings"){
+      assert.equal(body.positions.length,1);
+      assert.deepEqual(body.decision,{available:20,amount:150,eligible:false,shortfall:130});
+    }
+    options.headers.origin="https://example.org";
+    assert.equal((await fetch(endpoint,options)).status,403);
+  }
+  console.log("PASS hosted mock checkout");
+  const gated=await fetch(base+"/api/mesh/check",{method:"POST"});
+  assert.equal(gated.status,404);
+  console.log("PASS development routes disabled in production");
 } finally {child.kill()}
