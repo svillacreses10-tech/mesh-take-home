@@ -68,9 +68,9 @@ export function trace(entry: Entry, now: number) {
   }
   link("Link session",data?.connect);
   add("Account connected","SDK","onIntegrationConnected","Connected",
-    {source},{accessToken:{brokerType:"coinbase",brokerTokens:[{accessToken:"[redacted]"}]}});
+    {source},{accessToken:{brokerType:"coinbase",accountTokens:[{accessToken:"[redacted]"}]}});
   add("Holdings retrieved","API","POST /api/v1/holdings/get","200 OK",
-    {authToken:"[redacted]",includeMarketValue:true},
+    {authToken:"[redacted]",type:"coinbase",includeMarketValue:true},
     {status:"ok",content:{type:"coinbase",status:"succeeded",cryptocurrencyPositions:positions}},data?.holdings);
   add("Balance check",data?.decision?"Backend":"App","validateBalance",blocked?"Blocked":"Passed",
     {asset,amount,available:balance},data?.decision?{eligible:data.decision.eligible,shortfall:data.decision.shortfall}:blocked?{reason:"INSUFFICIENT_USDC",shortfall:amount-balance}:{eligible:true});

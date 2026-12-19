@@ -35,7 +35,7 @@ test("sandbox transport sends credentials only to Mesh and limits returned field
   assert.equal(await api.link("user"),"example");
   assert.deepEqual(await api.holdings("sample"),[{symbol:"USDC",amount:55}]);
   assert.equal(requests[0][0],"https://sandbox-integration-api.meshconnect.com/api/v1/linktoken");
-  assert.deepEqual(requests[1],["https://sandbox-integration-api.meshconnect.com/api/v1/holdings/get",{authToken:"sample",includeMarketValue:true}]);
+  assert.deepEqual(requests[1],["https://sandbox-integration-api.meshconnect.com/api/v1/holdings/get",{authToken:"sample",type:"coinbase",includeMarketValue:true}]);
 });
 test("API errors cannot masquerade as tokens or portfolios",async()=>{
   await assert.rejects(client(sandbox,async()=>Response.json({status:"error",content:{linkToken:"fake"}})).link("user"));
@@ -68,4 +68,18 @@ test("out-of-order updates and cross-order transfer reuse",t=>{
   assert.equal(deliver(db),"accepted");
   register(db,"other","shopper");
   assert.equal(deliver(db,{EventId:"reuse",TransactionId:"other"}),"mismatch");
+});
+test("holdings respect the sandbox provider and reject unrelated or incomplete positions",async()=>{
+  const content={type:"sandboxCoinbase",status:"succeeded",cryptocurrencyPositions:[]};
+  const api=client(sandbox,async(_,options)=>{
+    assert.equal(JSON.parse(options.body).type,"sandboxCoinbase");
+    return Response.json({status:"ok",content});
+  });
+  const read=()=>api.holdings("example","sandboxCoinbase");
+  assert.deepEqual(await read(),[]);
+  content.type="coinbasePrime";
+  await assert.rejects(read);
+  content.type="coinbase";
+  content.cryptocurrencyPositions=[{symbol:"USDC"}];
+  await assert.rejects(read);
 });

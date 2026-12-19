@@ -11,8 +11,10 @@ export function mode(env:Env) {
   return value;
 }
 const linkResponse=z.object({status:z.literal("ok"),content:z.object({linkToken:z.string().min(1)})});
+export const coinbaseType=z.enum(["coinbase","sandboxCoinbase"]);
+export type CoinbaseType=z.infer<typeof coinbaseType>;
 const holdingsResponse=z.object({status:z.literal("ok"),content:z.object({
-  status:z.literal("succeeded"),type:z.string().optional(),
+  status:z.literal("succeeded"),type:coinbaseType.optional(),
   cryptocurrencyPositions:z.array(z.object({
     symbol:z.string().min(1),amount:z.number(),marketValue:z.number().nullish()
   }))
@@ -40,16 +42,15 @@ export function client(env:Env,send:typeof fetch=fetch) {
         await post("/api/v1/linktoken",body);
       return linkResponse.parse(raw).content.linkToken;
     },
-    async holdings(authToken:string){
+    async holdings(authToken:string,type:CoinbaseType="coinbase"){
       if(mock && !["demo-funded","demo-low"].includes(authToken))throw new Error("invalid_demo_account");
       const usdc=authToken==="demo-low"?20:250;
       const raw=mock?{status:"ok",content:{status:"succeeded",type:"coinbase",cryptocurrencyPositions:[
         {symbol:"USDC",amount:usdc,marketValue:usdc},
         ...(usdc===20?[]:[{symbol:"ETH",amount:0.5,marketValue:1250},
         {symbol:"BTC",amount:0.05,marketValue:3500}])
-      ]}}:await post("/api/v1/holdings/get",{authToken,includeMarketValue:true});
+      ]}}:await post("/api/v1/holdings/get",{authToken,type,includeMarketValue:true});
       const content=holdingsResponse.parse(raw).content;
-      if(content.type && !content.type.toLowerCase().startsWith("coinbase"))throw new Error("wrong_provider");
       return content.cryptocurrencyPositions;
     }
   };
