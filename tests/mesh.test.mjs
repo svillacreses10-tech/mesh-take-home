@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
 import {checkout} from "../src/lib/checkout.ts";
 import {client,mode,linkBody} from "../src/server/mesh.ts";
-import {database,register,receive} from "../src/server/ledger.ts";
+import {DatabaseSync} from "node:sqlite";
+import {database,register,receive,ensureAmountColumn} from "../src/server/ledger.ts";
 import {rehearse} from "../src/server/rehearse.ts";
 const sandbox={MESH_MODE:"sandbox",MESH_CLIENT_ID:"test-id",MESH_SANDBOX_API_KEY:"test-key"};
 
@@ -49,7 +50,7 @@ function deliver(db,changes={},key="key"){
   return receive(db,raw,createHmac("sha256",key).update(raw).digest("base64"),"key");
 }
 test("signature and order fields must match before credit",t=>{
-  const db=database("memory");t.after(()=>db.close());register(db,"attempt","shopper");
+  const db=database("memory");t.after(()=>db.close());register(db,"attempt","shopper",5000);
   assert.equal(deliver(db,{},"wrong"),"unauthorized");
   for(const patch of [{Token:"ETH"},{Chain:"Base"},{UserId:"other"},{TransactionId:"unknown"},
     {DestinationAddress:"other"},{DestinationAmount:49},{SourceAccountProvider:"other"}])
@@ -60,13 +61,13 @@ test("signature and order fields must match before credit",t=>{
   assert.equal(db.prepare("SELECT state FROM attempts").get().state,"Succeeded");
 });
 test("out-of-order updates and cross-order transfer reuse",t=>{
-  const db=database("memory");t.after(()=>db.close());register(db,"attempt","shopper");
+  const db=database("memory");t.after(()=>db.close());register(db,"attempt","shopper",5000);
   assert.equal(deliver(db,{EventId:"p",TransferStatus:"Pending",Timestamp:120}),"accepted");
   assert.equal(deliver(db,{EventId:"old",TransferStatus:"Failed",Timestamp:119}),"ignored");
   assert.equal(deliver(db,{EventId:"f",TransferStatus:"Failed",Timestamp:121}),"accepted");
   assert.equal(deliver(db,{EventId:"x",TransferId:"different"}),"mismatch");
   assert.equal(deliver(db),"accepted");
-  register(db,"other","shopper");
+  register(db,"other","shopper",5000);
   assert.equal(deliver(db,{EventId:"reuse",TransactionId:"other"}),"mismatch");
 });
 test("holdings respect the sandbox provider and reject unrelated or incomplete positions",async()=>{
@@ -82,4 +83,23 @@ test("holdings respect the sandbox provider and reject unrelated or incomplete p
   content.type="coinbase";
   content.cryptocurrencyPositions=[{symbol:"USDC"}];
   await assert.rejects(read);
+});
+test("ledger checks the amount stored for each order",t=>{
+  const db=database("memory");
+  t.after(()=>db.close());
+  register(db,"attempt","shopper",15000);
+  for(const amount of [50,149.99,150.01,undefined]){
+    assert.equal(deliver(db,{DestinationAmount:amount}),"mismatch");
+  }
+  assert.equal(deliver(db,{DestinationAmount:150}),"accepted");
+  assert.equal(deliver(db,{DestinationAmount:150}),"duplicate");
+  assert.throws(()=>register(db,"invalid","shopper",0));
+});
+test("legacy single-pair ledger survives repeat upgrades",t=>{
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  db.exec("CREATE TABLE attempts(id TEXT PRIMARY KEY); INSERT INTO attempts VALUES ('legacy')");
+  ensureAmountColumn(db);
+  ensureAmountColumn(db);
+  assert.equal(db.prepare("SELECT expected_cents FROM attempts").get().expected_cents,5000);
 });

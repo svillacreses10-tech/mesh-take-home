@@ -14,7 +14,7 @@ export async function rehearse(){
     const low=await api.holdings("demo-low");
     const payment=await api.link(user,id);
     const to=linkBody(user,id).transferOptions!.toAddresses[0];
-    register(db,id,user);
+    register(db,id,user,checkout.priceCents);
     const raw=Buffer.from(JSON.stringify({
       EventId:randomUUID(),TransferId:randomUUID(),TransactionId:id,UserId:user,
       TransferStatus:"Succeeded",Timestamp:Math.floor(Date.now()/1000),

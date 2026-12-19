@@ -21,13 +21,21 @@ export function database(storage:"mock"|"sandbox"|"memory"){
   const db=new DatabaseSync(storage==="memory"?":memory:":"data/"+storage+".sqlite");
   db.exec(`PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS attempts(
-      id TEXT PRIMARY KEY, shopper TEXT NOT NULL, transfer TEXT UNIQUE,
+      id TEXT PRIMARY KEY, shopper TEXT NOT NULL, transfer TEXT UNIQUE, expected_cents INTEGER NOT NULL,
       state TEXT NOT NULL DEFAULT 'Created', updated INTEGER NOT NULL DEFAULT -1);
     CREATE TABLE IF NOT EXISTS deliveries(id TEXT PRIMARY KEY);`);
+  ensureAmountColumn(db);
   return db;
 }
-export function register(db:DatabaseSync,id:string,user:string){
-  db.prepare("INSERT INTO attempts(id,shopper) VALUES (?,?)").run(id,user);
+export function ensureAmountColumn(db:DatabaseSync){
+  // Before v0.5.4 every registered payment was for one $50 pair.
+  if(!db.prepare("PRAGMA table_info(attempts)").all().some(col=>col.name==="expected_cents")){
+    db.exec("ALTER TABLE attempts ADD COLUMN expected_cents INTEGER NOT NULL DEFAULT 5000");
+  }
+}
+export function register(db:DatabaseSync,id:string,user:string,expectedCents:number){
+  if(!Number.isSafeInteger(expectedCents)||expectedCents<=0)throw new Error("invalid_amount");
+  db.prepare("INSERT INTO attempts(id,shopper,expected_cents) VALUES (?,?,?)").run(id,user,expectedCents);
 }
 export function receive(db:DatabaseSync,raw:Uint8Array,header:string|null,secret:string){
   if(!validSignature(raw,header,secret))return "unauthorized";
@@ -50,7 +58,7 @@ function apply(db:DatabaseSync,e:z.infer<typeof event>){
     || e.Token!==checkout.asset || e.Chain.toLowerCase()!==checkout.network.toLowerCase()
     || e.SourceAccountProvider.toLowerCase()!==checkout.source.toLowerCase()
     || e.DestinationAddress.toLowerCase()!==checkout.destination.toLowerCase()
-    || (e.TransferStatus==="Succeeded" && e.DestinationAmount!==checkout.priceCents/100)
+    || (e.TransferStatus==="Succeeded" && e.DestinationAmount!==Number(row.expected_cents)/100)
     || db.prepare("SELECT id FROM attempts WHERE transfer=? AND id<>?").get(e.TransferId,e.TransactionId))
     return "mismatch";
   db.prepare("INSERT INTO deliveries VALUES (?)").run(e.EventId);

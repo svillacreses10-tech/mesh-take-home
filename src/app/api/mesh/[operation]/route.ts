@@ -1,3 +1,4 @@
+import {checkout} from "@/lib/checkout";
 import {sizes,colors,cost} from "@/lib/bag";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
@@ -82,7 +83,7 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     if(demo)return reply({mode:current,linkToken,transactionId:id});
     if(id){
       const db=database(current);
-      try{register(db,id,user)}finally{db.close()}
+      try{register(db,id,user,amount===undefined?checkout.priceCents:amount*100)}finally{db.close()}
     }
     const response=reply({mode:current,linkToken,transactionId:id});
     response.headers.set("Set-Cookie","stride_user="+user+"; Path=/api/mesh; HttpOnly; SameSite=Strict; Max-Age=86400");
