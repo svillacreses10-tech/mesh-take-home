@@ -29,7 +29,7 @@ The [Mesh client](../src/server/mesh.ts) contains an unverified sandbox transpor
 ## Which mode is active?
 
 - **Hosted and local storefront** — The [browser client](../src/lib/demo.ts) sends `X-Stride-Demo: 1` on Link and holdings calls. This selects mock responses even when backend credentials are present. The client submits the bag and a demo account identifier for balance checks and payment preparation.
-- **Local development only** — The [server routes](../src/app/api/mesh/%5Boperation%5D/route.ts) also support separate requests without the demo header. Link accepts a purpose and holdings accepts an access token. The sandbox payment builder defaults to one $50 pair. The local ledger also expects $50. Multi-item sandbox settlement remains unverified.
+- **Local development only** — The [server routes](../src/app/api/mesh/%5Boperation%5D/route.ts) also support separate requests without the demo header. Connection requests take `purpose: "connect"`. Holdings and payment preparation require an account access token and bag items (size, color index and quantity). The sandbox branch accepts `coinbase` (default) or `sandboxCoinbase` as the account type. Payment preparation also requires `purpose: "payment"`. The server recalculates the amount, checks holdings again and records the expected cents per transaction. These paths have been tested with a fake transport. Sandbox settlement remains unverified.
 - **Production build** — Integration POST requests without the demo header, the rehearsal and webhook receiver are disabled. The hosted preview cannot receive sandbox callbacks. The health endpoint’s sandbox label identifies the target environment. It does not prove authentication.
 
 ## Local configuration once access is available

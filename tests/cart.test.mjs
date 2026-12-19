@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {client} from "../src/server/mesh.ts";
+import {assessCart} from "../src/server/cart.ts";
+
+const account={accessToken:"example-account-token",type:"sandboxCoinbase"};
+const items=[{size:8,color:0,qty:2},{size:7,color:1,qty:1}];
+const sandbox={MESH_MODE:"sandbox",MESH_CLIENT_ID:"test",MESH_SANDBOX_API_KEY:"fake"};
+test("sandbox uses the account token only upstream and reprices before payment",async()=>{
+  let available=150;
+  const api=client(sandbox,async(url,opts)=>{
+    assert.deepEqual(JSON.parse(opts.body),{authToken:account.accessToken,type:account.type,includeMarketValue:true});
+    const position={symbol:"USDC",amount:available,accessToken:account.accessToken};
+    return Response.json({status:"ok",content:{status:"succeeded",type:account.type,cryptocurrencyPositions:[position]}});
+  });
+  const result=await assessCart(api,"sandbox","holdings",{...account,items});
+  assert.deepEqual(result.decision,{available:150,amount:150,eligible:true,shortfall:0});
+  assert.equal(result.cents,15000);
+  assert.ok(!JSON.stringify(result).includes(account.accessToken));
+  available=100;
+  const payment=await assessCart(api,"sandbox","payment",{...account,items,purpose:"payment"});
+  assert.equal(payment.decision.eligible,false);
+  assert.equal(payment.decision.shortfall,50);
+});
+test("invalid sandbox carts and mixed-mode credentials fail before any request",async()=>{
+  const api=client(sandbox,()=>assert.fail("unexpected request"));
+  for(const patch of [{accessToken:""},{accessToken:" "},{accessToken:"demo-funded"},
+    {type:"kraken"},{amount:1},{items:[]},{items:undefined}]){
+    assert.equal(await assessCart(api,"sandbox","holdings",{...account,items,...patch}),null);
+  }
+  assert.equal(await assessCart(api,"mock","holdings",{accessToken:account.accessToken,items}),null);
+  assert.equal(await assessCart(api,"sandbox","payment",{purpose:"payment"}),null);
+});

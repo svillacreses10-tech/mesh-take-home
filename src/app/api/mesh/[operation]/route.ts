@@ -1,5 +1,4 @@
-import {checkout} from "@/lib/checkout";
-import {sizes,colors,cost} from "@/lib/bag";
+import {assessCart} from "@/server/cart";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
 import {client,mode} from "@/server/mesh";
@@ -7,12 +6,7 @@ import {database,register,receive,validSignature} from "@/server/ledger";
 import {rehearse} from "@/server/rehearse";
 
 export const runtime="nodejs";
-const link=z.object({purpose:z.enum(["connect","payment"])}).strict();
-const cart=z.object({
-  accessToken:z.enum(["demo-funded","demo-low"]),
-  items:z.array(z.object({size:z.number().refine(n=>sizes.includes(n)),color:z.int().min(0).max(colors.length-1),qty:z.int().positive().max(1000000)}).strict()).min(1).max(colors.length*sizes.length)
-}).strict();
-const holdings=z.object({accessToken:z.string().min(1).max(16384)}).strict();
+const connect=z.object({purpose:z.literal("connect")}).strict();
 function reply(body:unknown,status=200){
   return Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 }
@@ -55,35 +49,25 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     let body:unknown;
     try{body=JSON.parse(raw.toString("utf8"))}catch{return reply({error:"invalid_json"},400)}
     const api=client(env);
-    let amount:number|undefined;
-    if(demo&&(operation==="holdings"||body && typeof body==="object" && "purpose" in body && body.purpose==="payment")){
-      const parsed=(operation==="holdings"?cart:cart.extend({purpose:z.literal("payment")})).safeParse(body);
-      if(!parsed.success)return reply({error:"invalid_cart"},400);
-      const positions=await api.holdings(parsed.data.accessToken);
-      const available=positions.find(p=>p.symbol==="USDC")?.amount??0;
-      amount=cost(parsed.data.items)/100;
-      const decision={available,amount,eligible:available>=amount,shortfall:Math.max(0,amount-available)};
+    let cents:number|undefined;
+    if(operation==="holdings" || !connect.safeParse(body).success){
+      const cart=await assessCart(api,current,operation==="holdings"?"holdings":"payment",body);
+      if(!cart)return reply({error:"invalid_cart"},400);
+      const {positions,decision}=cart;
       if(operation==="holdings")return reply({mode:current,positions,decision});
       if(!decision.eligible)return reply({error:"insufficient_usdc"},409);
-      body={purpose:"payment"};
+      cents=cart.cents;
     }
-    if(operation==="holdings"){
-      const input=holdings.safeParse(body);
-      if(!input.success)return reply({error:"invalid_holdings_input"},400);
-      return reply({mode:current,positions:await api.holdings(input.data.accessToken)});
-    }
-    const input=link.safeParse(body);
-    if(!input.success)return reply({error:"invalid_link_input"},400);
     const existing=req.headers.get("cookie")?.match(/(?:^|;\s*)stride_user=([\w-]+)/)?.[1];
     const user=z.uuid().safeParse(existing).success?existing!:randomUUID();
-    const id=input.data.purpose==="payment"?randomUUID():undefined;
+    const id=cents!==undefined?randomUUID():undefined;
     if(id && current==="sandbox" && !process.env.MESH_WEBHOOK_SECRET?.trim())
       return reply({error:"webhook_secret_missing"},503);
-    const linkToken=await api.link(user,id,amount);
+    const linkToken=await api.link(user,id,cents===undefined?undefined:cents/100);
     if(demo)return reply({mode:current,linkToken,transactionId:id});
-    if(id){
+    if(id && cents!==undefined){
       const db=database(current);
-      try{register(db,id,user,amount===undefined?checkout.priceCents:amount*100)}finally{db.close()}
+      try{register(db,id,user,cents)}finally{db.close()}
     }
     const response=reply({mode:current,linkToken,transactionId:id});
     response.headers.set("Set-Cookie","stride_user="+user+"; Path=/api/mesh; HttpOnly; SameSite=Strict; Max-Age=86400");

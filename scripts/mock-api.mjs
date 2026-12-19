@@ -14,7 +14,7 @@ const result=await post("link",{purpose:"connect"},200);
 assert.equal(result.mode,"mock");
 assert.match(result.linkToken,/^demo-/);
 for(const [account,amount] of [["demo-low",20],["demo-funded",250]]){
-  const data=await post("holdings",{accessToken:account},200);
+  const data=await post("holdings",{accessToken:account,items:[{size:7,color:1,qty:1}]},200);
   assert.equal(data.positions[0].amount,amount);
 }
 await post("webhook",{},503);
