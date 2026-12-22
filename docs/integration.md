@@ -14,22 +14,22 @@ The [checkout configuration](../src/lib/checkout.ts) supplies the destination. T
 
 ## Integration map
 
-| Step | STRIDE V0.7 | Sandbox work remaining |
+| Step | STRIDE V0.8 | Sandbox work remaining |
 | --- | --- | --- |
 | Connect | Local sandbox opens the Web SDK with a server-issued Link token | Verify any optional provider preselection |
 | Authorize | The sandbox validates Coinbase and token presence on connection | Reconnect for a fresh check |
 | Read portfolio | `POST /api/mesh/holdings` retrieves sandbox positions from `POST /api/v1/holdings/get` | Check the final quote in Mesh |
 | Check balance | STRIDE prices the full bag and checks USDC only, treating missing USDC as zero | Mesh quotes fees separately |
 | Prepare payment | A second Link request in payment mode carries the total and transaction ID | Review the quoted fees before authorizing in Link |
-| Submit | The sandbox uses a second Link session, then checks the SDK callback against the order | Verify settlement independently before fulfillment |
-| Resolve | The console models a webhook and the browser derives the outcome after ten seconds | Register a reachable webhook, verify signatures and match the transfer to the order before updating the merchant view |
+| Submit | The sandbox uses a second Link session, then checks the SDK callback against the order | Keep fulfillment disabled for test orders |
+| Resolve | Local sandbox checkout checks transfer history via the backend. The mock console models a webhook | Register a reachable webhook, verify signatures and match the transfer to the order before updating the merchant view |
 
 In local development, allow the storefront origin in Mesh, set the client ID and sandbox key in `.env.local`, and restart the server. Add a pair, continue to checkout, select **Mesh sandbox**, then **Connect with Mesh** and Coinbase. Allow the sandbox popup. Use only Mesh test accounts. The [connection component](../src/app/SandboxConnect.tsx) requests a connection with `mode: "sandbox"` and no demo header. The browser sends the account token and bag to the local holdings route with `X-Stride-Sandbox: 1`. The backend returns filtered positions and the balance decision. STRIDE does not persist the account token. No merchant or developer activity is recorded.
 
 ## Which mode is active?
 
 - **Hosted site and local Mock demo** — The [browser client](../src/lib/demo.ts) sends `X-Stride-Demo: 1` on Link and holdings calls. This selects mock responses even when backend credentials are present. The client submits the bag and a demo account identifier for balance checks and payment preparation.
-- **Local development only** — The [server routes](../src/app/api/mesh/%5Boperation%5D/route.ts) also support separate requests without the demo header. Connection requests take `purpose: "connect"`. Holdings and payment preparation require an account access token and bag items (size, color index and quantity). The sandbox branch accepts `coinbase` (default) or `sandboxCoinbase` as the account type. Payment preparation also requires `purpose: "payment"`. The server recalculates the amount, checks holdings again and records the expected cents per transaction. The local checkout requests a sandbox payment session using the same sandbox header as holdings. It keeps the Coinbase connection in memory for that checkout only. Sandbox settlement remains unverified.
+- **Local development only** — The [server routes](../src/app/api/mesh/%5Boperation%5D/route.ts) also support separate requests without the demo header. Connection requests take `purpose: "connect"`. Holdings and payment preparation require an account access token and bag items (size, color index and quantity). The sandbox branch accepts `coinbase` (default) or `sandboxCoinbase` as the account type. Payment preparation also requires `purpose: "payment"`. The server recalculates the amount, checks holdings again and records the expected cents per transaction. The local checkout requests a sandbox payment session using the same sandbox header as holdings. It keeps the Coinbase connection in memory for that checkout only. After submission, the browser requests status for the current shopper and order. The server queries [Mesh transfer history](https://docs.meshconnect.com/api-reference/managed-transfers/get-transfers-initiated-by-mesh) by client transaction ID. A successful match requires the correct user, Coinbase source, Ethereum network, USDC, destination wallet and exact amount received. The local ledger stores the result. Pending checks stop after ten attempts and can be resumed manually. No webhook configuration is needed for this path.
 - **Production build** — Integration POST requests without the demo header, the rehearsal and webhook receiver are disabled. The hosted preview cannot receive sandbox callbacks. The health endpoint’s sandbox label identifies the target environment. It does not prove authentication.
 
 ## Local configuration once access is available
@@ -53,7 +53,7 @@ Use sandbox values only. Keep keys, tokens and unredacted responses out of sourc
 - [x] Confirm an empty account stops before payment. Verify the demo account picker can be removed from this path.
 - [x] Submit a two-pair 100 USDC sandbox payment on Ethereum. Verify destination, fee display and SDK response.
 - [ ] Verify the actual callback and signed webhook payloads. Expose only the webhook path over HTTPS for local delivery testing.
-- [ ] Match the transaction ID, amount, asset, provider, network and destination. Confirm repeat delivery cannot credit the sale twice.
+- [x] Match the transaction ID, amount, asset, provider, network and destination. Confirm repeat delivery cannot credit the sale twice.
 - [ ] Show the verified result in Merchant and Developer. Distinguish measured events from any remaining simulations.
 
 ## Reference material

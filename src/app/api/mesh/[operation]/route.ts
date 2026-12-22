@@ -1,3 +1,4 @@
+import {verifySettlement} from "@/server/settlement";
 import {assessCart} from "@/server/cart";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
@@ -12,7 +13,7 @@ function reply(body:unknown,status=200){
 }
 export async function POST(req:Request,{params}:{params:Promise<{operation:string}>}){
   const {operation}=await params;
-  if(!["check","link","holdings","webhook"].includes(operation))return reply({error:"unknown_route"},404);
+  if(!["check","link","holdings","webhook","status"].includes(operation))return reply({error:"unknown_route"},404);
   const url=new URL(req.url);
   const local=["localhost","127.0.0.1"].includes(url.hostname)&&
     /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.get("host")??"");
@@ -48,6 +49,17 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     }
     let body:unknown;
     try{body=JSON.parse(raw.toString("utf8"))}catch{return reply({error:"invalid_json"},400)}
+    if(operation==="status"){
+      const input=z.object({transactionId:z.uuid()}).strict().safeParse(body);
+      if(!input.success)return reply({error:"invalid_reference"},400);
+      const shopper=z.uuid().safeParse(req.headers.get("cookie")?.match(/(?:^|;\s*)stride_user=([\w-]+)/)?.[1]);
+      if(!shopper.success)return reply({error:"order_not_found"},404);
+      const db=database("sandbox");
+      try{
+        const status=await verifySettlement(db,input.data.transactionId,shopper.data,process.env);
+        return status ? reply({status}) : reply({error:"order_not_found"},404);
+      }finally{db.close()}
+    }
     const sandboxConnect = !demo && operation === "link" &&
       connect.extend({mode:z.literal("sandbox")}).strict().safeParse(body).success;
     const sandboxHoldings = !demo && operation === "holdings" && req.headers.get("x-stride-sandbox") === "1";

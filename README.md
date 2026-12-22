@@ -4,8 +4,8 @@
 
 STRIDE follows a $50 sneaker purchase from the shopper’s bag to the merchant’s payment history. A developer can open the same checkout by reference ID and see why it succeeded, stopped before submission, or failed after approval.
 
-> **V0.7 · Sandbox payment review and submission**
-> In development with sandbox credentials, choose **Mesh sandbox** at checkout. Select Coinbase and use a [Mesh sandbox test account](https://docs.meshconnect.com/resources/sandbox-testnets). STRIDE retrieves crypto balances and checks the full bag against USDC. Try `MeshUSDC` for a USDC portfolio, `Mesh2` for an empty account or `Mesh` for multiple assets. For an eligible bag, select **Review [amount] USDC in Mesh**, choose Coinbase if prompted, and review the test amount and fees before confirming. The SDK result reports submission only. Merchant and Developer still show mock data.
+> **V0.8 · Sandbox payment verification**
+> In development with sandbox credentials, choose **Mesh sandbox** at checkout. Select Coinbase and use a [Mesh sandbox test account](https://docs.meshconnect.com/resources/sandbox-testnets). STRIDE retrieves crypto balances and checks the full bag against USDC. Try `MeshUSDC` for a USDC portfolio, `Mesh2` for an empty account or `Mesh` for multiple assets. For an eligible bag, select **Review [amount] USDC in Mesh**, choose Coinbase if prompted, and review the test amount and fees before confirming. After submission, STRIDE checks the sandbox transfer history on the server before showing confirmation. No webhook registration is needed for local verification. Merchant and Developer still show mock data.
 >
 > The hosted site and **Mock demo** simulate the full checkout. The browser calls a working STRIDE backend that prices the bag and checks a sample USDC balance. Coinbase sign-in, Mesh responses, transfers and webhooks are simulated. No credentials or real funds are needed. End-to-end Mesh sandbox verification is pending.
 

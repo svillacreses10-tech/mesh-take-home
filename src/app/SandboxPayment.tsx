@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { IntegrationAccessToken } from "@meshconnect/web-link-sdk";
 import type { Decision, Pair } from "@/lib/bag";
+import Settlement from "./Settlement";
 import { paymentCallbacks, type Result } from "@/lib/submission";
 
 type Props = {
@@ -66,14 +67,7 @@ export default function SandboxPayment({account, items, decision, reconnect, chi
     }
   }
 
-  if (state === "submitted" || state === "unknown") return (
-    <div className={state === "submitted" ? "method" : "method shortfall"} role="status">
-      <b>{state === "submitted" ? "Sandbox payment submitted" : "Payment status unknown"}</b>
-      <div>{state === "submitted" ? "Mesh reported submission. Settlement is unverified." :
-        "Check the transfer in Mesh before trying again."}</div>
-      <div style={{overflowWrap:"anywhere"}}>Reference · {reference}</div>
-    </div>
-  );
+  if (state === "submitted" || state === "unknown") return <Settlement reference={reference}/>;
   if (state === "loading" || state === "open") return <p role="status">
     {state === "loading" ? "Rechecking your balance…" : "Select Coinbase if prompted, then review the test payment and fees in Mesh Link."}
   </p>;
