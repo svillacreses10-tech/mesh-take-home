@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Decision, Pair } from "@/lib/bag";
+import { connectionCallbacks, type Account, type Outcome } from "@/lib/coinbase";
+
+const messages = {
+  idle: "Use a Mesh test account only. Check your USDC balance without submitting a payment.",
+  opening: "Opening Mesh Link…",
+  waiting: "Select Coinbase in Mesh Link and sign in with a sandbox account.",
+  connected: "Balance checked.",
+  checking: "Retrieving your Coinbase portfolio…",
+  unavailable: "Couldn’t retrieve your balance. Reconnect to try again.",
+  cancelled: "Connection cancelled. Your bag is unchanged.",
+  "wrong-provider": "This checkout supports Coinbase. Reopen Link and select Coinbase.",
+  error: "Couldn’t connect to Coinbase. Check your sandbox setup and try again.",
+};
+
+type Portfolio = { positions: { symbol: string; amount: number }[]; decision: Decision };
+const format = (value: number, digits = 6) => value.toLocaleString("en-US", {
+  minimumFractionDigits: 2, maximumFractionDigits: digits,
+});
+
+function Balance({ positions, decision }: Portfolio) {
+  const { available, amount, eligible, shortfall } = decision;
+  return <>
+    <div className="line"><b>Coinbase</b><span className="success">● Connected</span></div>
+    <details open={positions.length <= 4}>
+      <summary>Crypto portfolio ({positions.length})</summary>
+      {positions.length === 0 && <p>No crypto holdings</p>}
+      {positions.map(({symbol, amount}, i) =>
+        <div className="line" key={i}><span>{symbol}</span><b>{format(amount, 12)}</b></div>)}
+    </details>
+    <div className="line"><span>Available USDC</span><b>{format(available)}</b></div>
+    <div className="line"><span>Order total</span><b>{format(amount)} USDC</b></div>
+    <div className="line"><span>{eligible ? "Remaining after purchase" : "Shortfall"}</span>
+      <b>{format(eligible ? available - amount : shortfall)} USDC</b>
+    </div>
+    <div className={eligible ? "method" : "method shortfall"} role="status">
+      <b>{eligible ? "Sufficient USDC" : "Insufficient USDC"}</b>
+      <div>{eligible ? "Balance check complete. This preview stops before payment." :
+        "Only USDC counts toward this order. Change accounts or adjust your bag."}</div>
+    </div>
+  </>;
+}
+
+export default function SandboxConnect({items}: {items: Pair[]}) {
+  const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
+  const [state, setState] = useState<Outcome | "idle" | "opening" | "waiting" | "checking" | "unavailable">("idle");
+  const cleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => cleanup.current?.(), []);
+
+  async function checkBalance(account: Account) {
+    const controller = new AbortController();
+    cleanup.current = () => { controller.abort(); cleanup.current = null; };
+    setState("checking");
+    try {
+      const response = await fetch("/api/mesh/holdings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Stride-Sandbox": "1" },
+        body: JSON.stringify({...account, items}),
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (data.mode !== "sandbox" || !Array.isArray(data.positions) || !data.decision) throw new Error();
+      setPortfolio({positions: data.positions, decision: data.decision});
+      setState("connected");
+    } catch {
+      if (!controller.signal.aborted) setState("unavailable");
+    } finally {
+      if (!controller.signal.aborted) cleanup.current = null;
+    }
+  }
+
+  async function connect() {
+    if (cleanup.current) return;
+    setPortfolio(null);
+    setState("opening");
+    const controller = new AbortController();
+    let close: (() => void) | undefined;
+    const session = connectionCallbacks((result, account) => {
+      cleanup.current?.();
+      if (account) void checkBalance(account);
+      else setState(result);
+    });
+    cleanup.current = () => {
+      cleanup.current = null;
+      session.dispose();
+      controller.abort();
+      close?.();
+    };
+    try {
+      const [{ createLink }, response] = await Promise.all([
+        import("@meshconnect/web-link-sdk"),
+        fetch("/api/mesh/link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purpose: "connect", mode: "sandbox" }),
+          signal: controller.signal,
+        }),
+      ]);
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (data.mode !== "sandbox" || !data.linkToken) throw new Error();
+      const link = createLink(session.options);
+      close = () => link.closeLink();
+      setState("waiting");
+      link.openLink(data.linkToken);
+    } catch {
+      if (controller.signal.aborted) return;
+      cleanup.current?.();
+      setState("error");
+    }
+  }
+
+  if (portfolio) return <><Balance {...portfolio}/><button className="back" onClick={connect}>Change sandbox account</button></>;
+  const busy = state === "checking" || state === "opening" || state === "waiting";
+  return <>
+    <div className={state === "unavailable" || state === "error" ? "method shortfall" : "method"}>
+      <b>Coinbase</b>
+      <p role="status">{messages[state]}</p>
+    </div>
+    {busy ?
+      <button className="back" onClick={() => { cleanup.current?.(); setState("cancelled"); }}>Cancel connection</button> :
+      <button className="cta" onClick={connect}>Connect with Mesh <span>↗</span></button>}
+  </>;
+}

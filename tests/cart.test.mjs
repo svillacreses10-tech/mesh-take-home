@@ -41,3 +41,10 @@ test("both modes reject over-limit, fractional and duplicate lines",async()=>{
     }
   }
 });
+test("empty and BTC-only accounts cannot fund a USDC checkout", async () => {
+  for (const positions of [[], [{symbol:"BTC", amount:1, marketValue:100000}]]) {
+    const api = { holdings: async () => positions };
+    const result = await assessCart(api,"sandbox","holdings",{...account,items});
+    assert.deepEqual(result.decision,{available:0,amount:150,eligible:false,shortfall:150});
+  }
+});

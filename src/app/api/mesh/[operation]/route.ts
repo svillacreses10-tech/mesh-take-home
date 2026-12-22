@@ -48,13 +48,17 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     }
     let body:unknown;
     try{body=JSON.parse(raw.toString("utf8"))}catch{return reply({error:"invalid_json"},400)}
-    const api=client(env);
+    const sandboxConnect = !demo && operation === "link" &&
+      connect.extend({mode:z.literal("sandbox")}).strict().safeParse(body).success;
+    const sandboxHoldings = !demo && operation === "holdings" && req.headers.get("x-stride-sandbox") === "1";
+    const selected = sandboxConnect || sandboxHoldings ? "sandbox" : current;
+    const api=client(selected === "sandbox" ? {...process.env,MESH_MODE:"sandbox"} : env);
     let cents:number|undefined;
-    if(operation==="holdings" || !connect.safeParse(body).success){
-      const cart=await assessCart(api,current,operation==="holdings"?"holdings":"payment",body);
+    if(operation==="holdings" || (!sandboxConnect && !connect.safeParse(body).success)){
+      const cart=await assessCart(api,selected,operation==="holdings"?"holdings":"payment",body);
       if(!cart)return reply({error:"invalid_cart"},400);
       const {positions,decision}=cart;
-      if(operation==="holdings")return reply({mode:current,positions,decision});
+      if(operation==="holdings")return reply({mode:selected,positions,decision});
       if(!decision.eligible)return reply({error:"insufficient_usdc"},409);
       cents=cart.cents;
     }
@@ -69,7 +73,7 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
       const db=database(current);
       try{register(db,id,user,cents)}finally{db.close()}
     }
-    const response=reply({mode:current,linkToken,transactionId:id});
+    const response=reply({mode:selected,linkToken,transactionId:id});
     response.headers.set("Set-Cookie","stride_user="+user+"; Path=/api/mesh; HttpOnly; SameSite=Strict; Max-Age=86400");
     return response;
   }catch(err){

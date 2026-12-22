@@ -74,6 +74,8 @@ h3{margin-top:26px}
 .line span{color:#585953}
 .method,.account,details{padding:16px;border:1px solid var(--line);border-radius:12px;margin:14px 0}
 .method{border-color:#91bc29;background:#f8ffe7}
+.method.shortfall{border-color:#e7b872;background:#fff8ea}
+.method.shortfall b{color:#854308}
 .method p{margin:3px 0 0 23px}
 .account{width:100%;font-weight:400}
 .line .success{color:#36721d}
@@ -135,3 +137,8 @@ h1{font-size:9vw}.item{gap:9px;font-size:14px}.item img{width:56px;height:56px}
 .orderLine .item{margin:0;padding:0;border:0}
 .editLine{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
 .editLine .link{font-size:13px}
+.sandboxTag, body:has(.modeChoice button:first-child[aria-pressed=true]) .demoTag { display:none }
+body:has(.modeChoice button:first-child[aria-pressed=true]) .sandboxTag { display:inline }
+.modeChoice { display:flex; gap:4px; padding:4px; margin:20px 0; border-radius:14px; background:#efefeb }
+.modeChoice button { flex:1; padding:12px 4px; border-radius:10px; font-weight:650; font-size:14px }
+.modeChoice button[aria-pressed=true] { background:#121410; color:#c0fb33 }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import SandboxConnect from "./SandboxConnect";
 import {portfolio,session} from "@/lib/demo";
 import { delay, logAttempt,type Evidence,type Metric } from "@/lib/activity";
 import { checkout } from "@/lib/checkout";
@@ -29,6 +30,18 @@ function Modal({kind,close,children}:{kind:Popup;close:()=>void;children:React.R
   </dialog>
 }
 export default function Store(){
+  const [sandboxAvailable, setSandboxAvailable] = useState(false);
+  const [sandbox, setSandbox] = useState(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const controller = new AbortController();
+    fetch("/api/health", {signal:controller.signal})
+      .then(res => res.json())
+      .then(data => {
+        if (data.credentialsPresent && !controller.signal.aborted) setSandboxAvailable(true);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [step,setStep]=useState<Step>("store");
   const [popup,open]=useState<Popup|null>(null);
   const [size,choose]=useState(8);
@@ -151,10 +164,14 @@ export default function Store(){
         </div>
       </section>
     </> : items.length>0 && <div className="flow">
-      <small>Simulated checkout · No real funds</small>
+      <small>{sandbox ? "Mesh sandbox · Balance check" : "Simulated checkout · No real funds"}</small>
       {step==="checkout" && <><h2>Checkout</h2>{summary}
-        <h3>Payment method</h3><div className="method"><b>◉　Pay with crypto</b><p>Coinbase · USDC on Ethereum</p></div>
-        <button className="cta" disabled={busy} onClick={connect}>Connect with Mesh <span>↗</span></button>
+        {sandboxAvailable && <div className="modeChoice" role="group" aria-label="Checkout mode">
+          <button disabled={busy} aria-pressed={sandbox} onClick={()=>setSandbox(true)}>Mesh sandbox</button>
+          <button disabled={busy} aria-pressed={!sandbox} onClick={()=>setSandbox(false)}>Mock demo</button>
+        </div>}
+        {sandbox ? <SandboxConnect items={items}/> : <><h3>Payment method</h3><div className="method"><b>◉　Pay with crypto</b><p>Coinbase · USDC on Ethereum</p></div>
+        <button className="cta" disabled={busy} onClick={connect}>Connect with Mesh <span>↗</span></button></>}
         <button className="back" disabled={busy} onClick={()=>{go("store");open("bag")}}>Back to bag</button></>}
       {step==="review" && <><h2>Review payment</h2>{lines}
         <div className="line"><b>Coinbase</b><span className="success">● Connected</span></div>

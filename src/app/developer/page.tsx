@@ -15,7 +15,7 @@ export default function Developer(){
         <div className="row">Webhook secret <b>{status.webhookSecretPresent?"Present":"Missing"}</b></div>
       </>}
       {["API authentication","Link token creation","Exchange connection","Holdings retrieval","Transfer submission","Webhook delivery"].map(label=><div className="row" key={label}>{label}<b>Not tested</b></div>)}
-      <p>Sandbox connectivity requires a separate test with Mesh credentials. Storefront requests always use mock data.</p>
+      <p>Local checkout can open Mesh Link with sandbox credentials. This timeline tracks mock payments only.</p>
     </details>
   </section>
 }
