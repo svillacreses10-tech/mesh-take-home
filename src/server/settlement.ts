@@ -25,7 +25,7 @@ const history = z.object({
 export async function verifySettlement(db: DatabaseSync, id: string, user: string,
   env: Env, send: typeof fetch = fetch) {
   const order = db.prepare("SELECT * FROM attempts WHERE id=? AND shopper=?").get(id, user);
-  if (!order) return null;
+  if (!order || order.state === "Blocked") return null;
   if (order.state === "Succeeded") return "confirmed";
   const client = env.MESH_CLIENT_ID?.trim(), key = env.MESH_SANDBOX_API_KEY?.trim();
   if (!client || !key) throw new Error("credentials_missing");

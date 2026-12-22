@@ -14,7 +14,7 @@ The [checkout configuration](../src/lib/checkout.ts) supplies the destination. T
 
 ## Integration map
 
-| Step | STRIDE V0.8 | Sandbox work remaining |
+| Step | STRIDE V0.9 | Sandbox work remaining |
 | --- | --- | --- |
 | Connect | Local sandbox opens the Web SDK with a server-issued Link token | Verify any optional provider preselection |
 | Authorize | The sandbox validates Coinbase and token presence on connection | Reconnect for a fresh check |
@@ -24,7 +24,7 @@ The [checkout configuration](../src/lib/checkout.ts) supplies the destination. T
 | Submit | The sandbox uses a second Link session, then checks the SDK callback against the order | Keep fulfillment disabled for test orders |
 | Resolve | Local sandbox checkout checks transfer history via the backend. The mock console models a webhook | Register a reachable webhook, verify signatures and match the transfer to the order before updating the merchant view |
 
-In local development, allow the storefront origin in Mesh, set the client ID and sandbox key in `.env.local`, and restart the server. Add a pair, continue to checkout, select **Mesh sandbox**, then **Connect with Mesh** and Coinbase. Allow the sandbox popup. Use only Mesh test accounts. The [connection component](../src/app/SandboxConnect.tsx) requests a connection with `mode: "sandbox"` and no demo header. The browser sends the account token and bag to the local holdings route with `X-Stride-Sandbox: 1`. The backend returns filtered positions and the balance decision. STRIDE does not persist the account token. No merchant or developer activity is recorded.
+In local development, allow the storefront origin in Mesh, set the client ID and sandbox key in `.env.local`, and restart the server. Add a pair, continue to checkout, select **Mesh sandbox**, then **Connect with Mesh** and Coinbase. Allow the sandbox popup. Use only Mesh test accounts. The [connection component](../src/app/SandboxConnect.tsx) requests a connection with `mode: "sandbox"` and no demo header. The browser sends the account token and bag to the local holdings route with `X-Stride-Sandbox: 1`. The backend returns filtered positions and the balance decision. STRIDE does not persist the account token. Merchant reads sandbox orders from local SQLite. Developer still shows mock activity. The local dashboard has no merchant authentication and must remain on loopback.
 
 ## Which mode is active?
 
@@ -54,7 +54,9 @@ Use sandbox values only. Keep keys, tokens and unredacted responses out of sourc
 - [x] Submit a two-pair 100 USDC sandbox payment on Ethereum. Verify destination, fee display and SDK response.
 - [ ] Verify the actual callback and signed webhook payloads. Expose only the webhook path over HTTPS for local delivery testing.
 - [x] Match the transaction ID, amount, asset, provider, network and destination. Confirm repeat delivery cannot credit the sale twice.
-- [ ] Show the verified result in Merchant and Developer. Distinguish measured events from any remaining simulations.
+- [x] Show verified orders in the local merchant dashboard separately from browser demos.
+- [ ] Register a public HTTPS URL ending in `/api/mesh/webhook` only after configuring a dedicated callback receiver. The current deployed build disables this route.
+- [ ] Show sandbox activity in Developer and distinguish measured events from simulations.
 
 ## Reference material
 

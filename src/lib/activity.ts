@@ -17,10 +17,16 @@ export type Entry = {
   variant: string;
   cents: number;
 };
-export function statusOf(entry: Entry, now: number) {
+export type SandboxEntry = {
+  sandbox:true; id:string; created:number; items?:Pair[]; cents:number;
+  result:Result | "Pending";
+};
+export type MerchantEntry=Entry | SandboxEntry;
+export function statusOf(entry: MerchantEntry, now: number) {
+  if ("sandbox" in entry) return entry.result;
   return entry.result !== "Blocked" && now < entry.created + delay ? "Pending" : entry.result;
 }
-export function totals(entries: Entry[], now: number) {
+export function totals(entries: MerchantEntry[], now: number) {
   const stats = {Confirmed:0, Pending:0, Failed:0, Blocked:0, cents:0};
   for (const entry of entries) {
     const state = statusOf(entry, now);

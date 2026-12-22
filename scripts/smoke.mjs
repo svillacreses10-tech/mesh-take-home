@@ -44,7 +44,9 @@ try {
     assert.equal((await fetch(endpoint,options)).status,403);
   }
   console.log("PASS hosted mock checkout");
-  const gated=await fetch(base+"/api/mesh/check",{method:"POST"});
-  assert.equal(gated.status,404);
+  for(const path of ["check","merchant","status","webhook"]){
+    const gated=await fetch(base+"/api/mesh/"+path,{method:"POST"});
+    assert.equal(gated.status,404);
+  }
   console.log("PASS development routes disabled in production");
 } finally {child.kill()}

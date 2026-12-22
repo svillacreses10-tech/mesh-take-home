@@ -2,6 +2,7 @@ import {createHmac,timingSafeEqual} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {mkdirSync} from "node:fs";
 import {z} from "zod";
+import type {Pair} from "../lib/bag.ts";
 import {checkout} from "../lib/checkout.ts";
 
 export function validSignature(raw:Uint8Array,header:string|null,secret:string){
@@ -25,6 +26,9 @@ export function database(storage:"mock"|"sandbox"|"memory"){
       state TEXT NOT NULL DEFAULT 'Created', updated INTEGER NOT NULL DEFAULT -1);
     CREATE TABLE IF NOT EXISTS deliveries(id TEXT PRIMARY KEY);`);
   ensureAmountColumn(db);
+  const columns=db.prepare("PRAGMA table_info(attempts)").all().map(col=>col.name);
+  if(!columns.includes("items")) db.exec("ALTER TABLE attempts ADD COLUMN items TEXT");
+  if(!columns.includes("created")) db.exec("ALTER TABLE attempts ADD COLUMN created INTEGER");
   return db;
 }
 export function ensureAmountColumn(db:DatabaseSync){
@@ -33,9 +37,10 @@ export function ensureAmountColumn(db:DatabaseSync){
     db.exec("ALTER TABLE attempts ADD COLUMN expected_cents INTEGER NOT NULL DEFAULT 5000");
   }
 }
-export function register(db:DatabaseSync,id:string,user:string,expectedCents:number){
+export function register(db:DatabaseSync,id:string,user:string,expectedCents:number,items?:Pair[],blocked=false){
   if(!Number.isSafeInteger(expectedCents)||expectedCents<=0)throw new Error("invalid_amount");
-  db.prepare("INSERT INTO attempts(id,shopper,expected_cents) VALUES (?,?,?)").run(id,user,expectedCents);
+  db.prepare("INSERT INTO attempts(id,shopper,expected_cents,items,created,state) VALUES (?,?,?,?,?,?)")
+    .run(id,user,expectedCents,items ? JSON.stringify(items) : null,Date.now(),blocked?"Blocked":"Created");
 }
 export function receive(db:DatabaseSync,raw:Uint8Array,header:string|null,secret:string){
   if(!validSignature(raw,header,secret))return "unauthorized";
@@ -54,7 +59,7 @@ export function receive(db:DatabaseSync,raw:Uint8Array,header:string|null,secret
 function apply(db:DatabaseSync,e:z.infer<typeof event>){
   if(db.prepare("SELECT id FROM deliveries WHERE id=?").get(e.EventId))return "duplicate";
   const row=db.prepare("SELECT * FROM attempts WHERE id=?").get(e.TransactionId);
-  if(!row || row.shopper!==e.UserId || (row.transfer && row.transfer!==e.TransferId)
+  if(!row || row.state==="Blocked" || row.shopper!==e.UserId || (row.transfer && row.transfer!==e.TransferId)
     || e.Token!==checkout.asset || e.Chain.toLowerCase()!==checkout.network.toLowerCase()
     || e.SourceAccountProvider.toLowerCase()!==checkout.source.toLowerCase()
     || e.DestinationAddress.toLowerCase()!==checkout.destination.toLowerCase()

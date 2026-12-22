@@ -53,3 +53,6 @@ button.record>span:last-child{font-size:24px}
   .mhead{align-items:start;flex-direction:column;gap:0}.mhead h1{font-size:28px}
 }
 body:has(.merchant) .traceLink{display:block;text-align:center;padding:12px;background:var(--lime);border-radius:9px;font-weight:bold}
+.merchant .modeChoice{max-width:360px;margin:14px 0}
+.merchant dialog h2{overflow-wrap:anywhere;font-size:clamp(18px,3vw,26px)}
+.merchant .method{overflow-wrap:anywhere}

@@ -32,5 +32,5 @@ export async function assessCart(api:ReturnType<typeof client>,mode:"mock"|"sand
   const cents=cost(data.items);
   const amount=cents/100;
   const decision={available,amount,eligible:available>=amount,shortfall:Math.max(0,amount-available)};
-  return {positions,decision,cents};
+  return {positions,decision,cents,items:data.items};
 }

@@ -1,3 +1,5 @@
+import {merchantRows, refreshTransfers} from "@/server/merchant";
+import type {Pair} from "@/lib/bag";
 import {verifySettlement} from "@/server/settlement";
 import {assessCart} from "@/server/cart";
 import {randomUUID} from "node:crypto";
@@ -13,7 +15,7 @@ function reply(body:unknown,status=200){
 }
 export async function POST(req:Request,{params}:{params:Promise<{operation:string}>}){
   const {operation}=await params;
-  if(!["check","link","holdings","webhook","status"].includes(operation))return reply({error:"unknown_route"},404);
+  if(!["check","link","holdings","webhook","status","merchant"].includes(operation))return reply({error:"unknown_route"},404);
   const url=new URL(req.url);
   const local=["localhost","127.0.0.1"].includes(url.hostname)&&
     /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.get("host")??"");
@@ -49,6 +51,15 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     }
     let body:unknown;
     try{body=JSON.parse(raw.toString("utf8"))}catch{return reply({error:"invalid_json"},400)}
+    if(operation==="merchant"){
+      const input=z.object({refresh:z.boolean()}).strict().safeParse(body);
+      if(!input.success)return reply({error:"invalid_request"},400);
+      const db=database("sandbox");
+      try{
+        const issues=input.data.refresh ? await refreshTransfers(db,process.env) : 0;
+        return reply({rows:merchantRows(db),issues});
+      }finally{db.close()}
+    }
     if(operation==="status"){
       const input=z.object({transactionId:z.uuid()}).strict().safeParse(body);
       if(!input.success)return reply({error:"invalid_reference"},400);
@@ -69,10 +80,16 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     const selected = sandboxConnect || sandboxHoldings || sandboxPayment ? "sandbox" : current;
     const api=client(selected === "sandbox" ? {...process.env,MESH_MODE:"sandbox"} : env);
     let cents:number|undefined;
+    let items:Pair[]|undefined;
     if(operation==="holdings" || (!sandboxConnect && !connect.safeParse(body).success)){
       const cart=await assessCart(api,selected,operation==="holdings"?"holdings":"payment",body);
       if(!cart)return reply({error:"invalid_cart"},400);
       const {positions,decision}=cart;
+      items=cart.items;
+      if(selected==="sandbox" && !decision.eligible){
+        const db=database("sandbox");
+        try{register(db,"CHK-"+randomUUID(),"",cart.cents,items,true)}finally{db.close()}
+      }
       if(operation==="holdings")return reply({mode:selected,positions,decision});
       if(!decision.eligible)return reply({error:"insufficient_usdc"},409);
       cents=cart.cents;
@@ -86,7 +103,7 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     if(demo)return reply({mode:current,linkToken,transactionId:id});
     if(id && cents!==undefined){
       const db=database(selected);
-      try{register(db,id,user,cents)}finally{db.close()}
+      try{register(db,id,user,cents,items)}finally{db.close()}
     }
     const response=reply({mode:selected,linkToken,transactionId:id});
     response.headers.set("Set-Cookie","stride_user="+user+"; Path=/api/mesh; HttpOnly; SameSite=Strict; Max-Age=86400");
