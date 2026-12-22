@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { IntegrationAccessToken } from "@meshconnect/web-link-sdk";
+import SandboxPayment from "./SandboxPayment";
 import type { Decision, Pair } from "@/lib/bag";
 import { connectionCallbacks, type Account, type Outcome } from "@/lib/coinbase";
 
@@ -33,18 +35,19 @@ function Balance({ positions, decision }: Portfolio) {
     </details>
     <div className="line"><span>Available USDC</span><b>{format(available)}</b></div>
     <div className="line"><span>Order total</span><b>{format(amount)} USDC</b></div>
-    <div className="line"><span>{eligible ? "Remaining after purchase" : "Shortfall"}</span>
+    <div className="line"><span>{eligible ? "Remaining before fees" : "Shortfall"}</span>
       <b>{format(eligible ? available - amount : shortfall)} USDC</b>
     </div>
     <div className={eligible ? "method" : "method shortfall"} role="status">
-      <b>{eligible ? "Sufficient USDC" : "Insufficient USDC"}</b>
-      <div>{eligible ? "Balance check complete. This preview stops before payment." :
+      <b>{eligible ? "Sufficient USDC before fees" : "Insufficient USDC"}</b>
+      <div>{eligible ? "Review the final amount and fees in Mesh before authorizing." :
         "Only USDC counts toward this order. Change accounts or adjust your bag."}</div>
     </div>
   </>;
 }
 
 export default function SandboxConnect({items}: {items: Pair[]}) {
+  const integration = useRef<IntegrationAccessToken | undefined>(undefined);
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
   const [state, setState] = useState<Outcome | "idle" | "opening" | "waiting" | "checking" | "unavailable">("idle");
   const cleanup = useRef<(() => void) | null>(null);
@@ -77,11 +80,13 @@ export default function SandboxConnect({items}: {items: Pair[]}) {
 
   async function connect() {
     if (cleanup.current) return;
+    integration.current = undefined;
     setPortfolio(null);
     setState("opening");
     const controller = new AbortController();
     let close: (() => void) | undefined;
-    const session = connectionCallbacks((result, account) => {
+    const session = connectionCallbacks((result, account, token) => {
+      integration.current = token;
       cleanup.current?.();
       if (account) void checkBalance(account);
       else setState(result);
@@ -117,7 +122,8 @@ export default function SandboxConnect({items}: {items: Pair[]}) {
     }
   }
 
-  if (portfolio) return <><Balance {...portfolio}/><button className="back" onClick={connect}>Change sandbox account</button></>;
+  if (portfolio) return <SandboxPayment items={items} decision={portfolio.decision}
+    account={integration} reconnect={connect}><Balance {...portfolio}/></SandboxPayment>;
   const busy = state === "checking" || state === "opening" || state === "waiting";
   return <>
     <div className={state === "unavailable" || state === "error" ? "method shortfall" : "method"}>

@@ -51,7 +51,10 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     const sandboxConnect = !demo && operation === "link" &&
       connect.extend({mode:z.literal("sandbox")}).strict().safeParse(body).success;
     const sandboxHoldings = !demo && operation === "holdings" && req.headers.get("x-stride-sandbox") === "1";
-    const selected = sandboxConnect || sandboxHoldings ? "sandbox" : current;
+    // Explicit local SDK preview permits submission without a webhook. Never settle from a browser callback.
+    const sandboxPayment = !demo && operation === "link" && req.headers.get("x-stride-sandbox") === "1"
+      && z.object({purpose:z.literal("payment")}).safeParse(body).success;
+    const selected = sandboxConnect || sandboxHoldings || sandboxPayment ? "sandbox" : current;
     const api=client(selected === "sandbox" ? {...process.env,MESH_MODE:"sandbox"} : env);
     let cents:number|undefined;
     if(operation==="holdings" || (!sandboxConnect && !connect.safeParse(body).success)){
@@ -65,12 +68,12 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     const existing=req.headers.get("cookie")?.match(/(?:^|;\s*)stride_user=([\w-]+)/)?.[1];
     const user=z.uuid().safeParse(existing).success?existing!:randomUUID();
     const id=cents!==undefined?randomUUID():undefined;
-    if(id && current==="sandbox" && !process.env.MESH_WEBHOOK_SECRET?.trim())
+    if(id && !sandboxPayment && selected==="sandbox" && !process.env.MESH_WEBHOOK_SECRET?.trim())
       return reply({error:"webhook_secret_missing"},503);
     const linkToken=await api.link(user,id,cents===undefined?undefined:cents/100);
     if(demo)return reply({mode:current,linkToken,transactionId:id});
     if(id && cents!==undefined){
-      const db=database(current);
+      const db=database(selected);
       try{register(db,id,user,cents)}finally{db.close()}
     }
     const response=reply({mode:selected,linkToken,transactionId:id});

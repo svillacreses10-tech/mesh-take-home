@@ -164,7 +164,7 @@ export default function Store(){
         </div>
       </section>
     </> : items.length>0 && <div className="flow">
-      <small>{sandbox ? "Mesh sandbox · Balance check" : "Simulated checkout · No real funds"}</small>
+      <small>{sandbox ? "Mesh sandbox · Test payment" : "Simulated checkout · No real funds"}</small>
       {step==="checkout" && <><h2>Checkout</h2>{summary}
         {sandboxAvailable && <div className="modeChoice" role="group" aria-label="Checkout mode">
           <button disabled={busy} aria-pressed={sandbox} onClick={()=>setSandbox(true)}>Mesh sandbox</button>
