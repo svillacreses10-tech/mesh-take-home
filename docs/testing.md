@@ -4,18 +4,19 @@
 
 ## Quick demo checks
 
-Run the [storefront](https://mesh-take-home.vercel.app/) or use the [local setup](../README.md#run-locally). Check the current confirmed volume before testing. The amounts below are changes to that total.
+Run the [storefront](https://mesh-take-home.vercel.app/) or use the [local setup](../README.md#run-locally). Select **Mock demo** before adding items if the local sandbox is available. Check the current confirmed volume before testing. The amounts below are changes to that total.
 
 | Scenario | Action | Expected result | Volume added |
 | --- | --- | --- | --- |
 | The Hopper | Choose Funded, then confirm | Pending for ten seconds, then Confirmed | $50 |
 | Low balance | Choose Low balance with The Hopper | Only 20 USDC in the portfolio. Shortfall of 30 USDC. Blocked before submission. | $0 |
 | Declined withdrawal | Choose Funded and select Simulate a failed transfer before confirming | Pending, then Failed. Transfer update shows an acknowledged notification and a declined payment. | $0 |
+| Mixed order above balance | Add two Hoppers, one Wile E. and one Devil, then choose Funded | The $275 bag exceeds 250 USDC by 25 USDC. Checkout is blocked. | $0 |
 | Mixed order | Add one of each model, then pay with Funded | Merchant shows one transaction with three item lines and three pairs | $225 |
 | Exact balance | Choose Funded with five pairs of The Hopper | 250 USDC covers the order with zero remaining | $250 on confirmation |
 | Above balance | Choose Funded with six pairs of The Hopper | 300 USDC required. Shortfall of 50 USDC. | $0 |
 
-**Quantity limit.** Add nine of one size and color, then add one more of the same variant. The bag should show one line with ten pairs. The plus button stops at ten and the product action changes to View bag. A different size or color has its own limit. This limit is separate from the account balance check.
+**Quantity limit.** Add nine pairs of the same model and size, then add one more of the same variant. The bag should show one line with ten pairs. The plus button stops at ten and the product action changes to View bag. A different model or size has its own limit. This limit is separate from the account balance check.
 
 **Trace a payment.** Open a Merchant row and follow its link to Developer. Compare the amount and status. Search for part of the reference, use **Next match** if several records match, then select **View latest checkout**. Select a step in the event timeline and switch to Architecture to see the same step highlighted.
 
@@ -47,7 +48,7 @@ In local development, choose **Developer → Mock demo → Backend validation ·
 
 In **Mesh sandbox**, select an order and expand **Sandbox webhooks** to inspect its signed updates. Older timelines may omit event numbers. Blocked checkouts stop before submission. A transfer verified by polling can have no final webhook. In Merchant, use **Refresh payment status** to recheck open sessions and verify the timestamp changes.
 
-[Mesh sandbox testing](https://docs.meshconnect.com/resources/sandbox-testnets) allows a final status without a pending notification. The documented Coinbase accounts include an empty portfolio but no guaranteed post-submission decline. Use the mock transfer failure for a repeatable demo. Local tests cover signed failures and zero confirmed volume. A failed Coinbase sandbox transfer remains unverified. Passing mock checks does not establish connectivity. Track real sandbox evidence using the [acceptance checklist](integration.md#sandbox-acceptance-checklist).
+[Mesh sandbox testing](https://docs.meshconnect.com/resources/sandbox-testnets) allows a final status without a pending notification. The documented Coinbase accounts include an empty portfolio but no guaranteed post-submission decline. Use the mock transfer failure for a repeatable demo. Local tests cover signed failures and zero confirmed volume. A failed Coinbase sandbox transfer remains unverified. Passing mock checks does not establish connectivity. Track real sandbox evidence using the [verification record](integration.md#verification-record).
 
 ## Deploy the mock preview
 

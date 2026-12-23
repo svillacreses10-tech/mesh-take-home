@@ -1,60 +1,75 @@
 # How That’s All Kicks! tracks a payment
 
-[Overview](../README.md) · [Integration](integration.md) · [Testing](testing.md)
+[Overview](../README.md) · [Sandbox setup](integration.md) · [Testing](testing.md)
 
-A shopper can buy several sizes and colors in one order. That’s All Kicks! assigns the checkout one reference and counts the total once, after confirmation. For example, one Cobalt pair and two Coral pairs create one payment for 150 USDC.
+The shopper sees a bag, the merchant sees one order and the developer sees the events for that order. One Hopper ($50), one Wile E. ($75) and one Devil ($100) produce a single **225 USDC** payment. Only a confirmed order contributes to merchant volume.
 
-## What runs today
+## Local sandbox
 
 ```mermaid
 sequenceDiagram
     actor Shopper
-    participant UI as That’s All Kicks! storefront
-    participant API as That’s All Kicks! backend
-    participant Mock as Mock Mesh client
-    participant History as Browser history store
-    Shopper->>UI: Connect with Mesh
-    UI->>API: POST /api/mesh/link (connect)
-    API->>Mock: Create mock connection token
-    Mock-->>API: Token
-    API-->>UI: Mock session
-    Shopper->>UI: Choose sample account
-    UI->>API: POST /api/mesh/holdings (account and bag)
-    API->>Mock: Get sample positions
-    Mock-->>API: Asset balances
-    API->>API: Price bag and compare available USDC
-    API-->>UI: Positions and eligibility
-    alt Insufficient USDC
-        UI->>History: Record blocked checkout
-    else Sufficient USDC
-        UI->>API: POST /api/mesh/link (payment and bag)
-        API->>API: Recheck amount and eligibility
-        API-->>UI: Mock payment token and transaction ID
-        Shopper->>UI: Approve demo transfer
-        UI->>History: Save attempt and simulated outcome
-        Note over UI,History: Show Pending for 10 seconds, then Confirmed or Failed
+    participant UI as Storefront
+    participant API as Store backend
+    participant Mesh as Mesh API and Link
+    participant DB as Local SQLite
+    Shopper->>UI: Choose Coinbase checkout
+    UI->>API: Request connection session
+    API->>Mesh: Create Link token
+    Mesh-->>API: Connection token
+    API-->>UI: Open Link with token
+    Shopper->>Mesh: Authorize Coinbase access
+    Mesh-->>UI: Account connected
+    UI->>API: Send account token and bag
+    API->>Mesh: Retrieve holdings
+    Mesh-->>API: Coinbase positions
+    API->>API: Price bag and compare USDC
+    alt Insufficient funds
+        API->>DB: Record blocked attempt
+        API-->>UI: Return shortfall
+    else Eligible
+        API-->>UI: Show portfolio and total
+        Shopper->>UI: Review payment
+        UI->>API: Request payment session
+        API->>Mesh: Recheck holdings and request payment token
+        API->>DB: Save order and expected amount
+        API-->>UI: Payment token and reference
+        Shopper->>Mesh: Review and approve in Link
+        Mesh-->>UI: Submission callback
+        opt Signed notification arrives
+            Mesh->>API: Transfer status via webhook receiver
+            API->>DB: Check signature and match order
+            API-->>Mesh: Acknowledge delivery
+        end
+        UI->>API: Check settlement
+        API->>DB: Read order state
+        opt Still unresolved
+            API->>Mesh: Query transfer history by transaction ID
+            Mesh-->>API: Transfer result
+            API->>DB: Save verified result
+        end
+        API-->>UI: Return order status
     end
 ```
 
-The in-app **Architecture** view also depicts the planned Mesh and Coinbase interactions. The diagram above limits itself to the running demo. The mock client runs inside the That’s All Kicks! server process.
+The diagram shows one possible sequence. Notifications can arrive before or after a status check. The webhook receiver and checkout API run as separate local processes and share the same ledger. The developer console shows only the events available for that order.
 
-## Three decisions that matter
+## Three decisions
 
-- **Can this account pay?** The [route handler](../src/app/api/mesh/%5Boperation%5D/route.ts) accepts sizes, colors and quantities. It calculates the total from the [catalog price](../src/lib/checkout.ts) and compares it with USDC holdings. Other assets are displayed for context. No conversion or split funding occurs.
-- **Has the shopper authorized a transfer?** A connection token starts the account flow. A separate payment session includes an amount, destination and transaction ID. The demo records a submitted payment only after approval. A low balance stops the flow at step four.
-- **Can the merchant count the sale?** Only confirmed attempts contribute to volume. A valid notification may describe a failed payment. HTTP 200 acknowledges delivery, while the transfer outcome determines the order state.
+1. **Can the customer pay?** The [server](../src/server/cart.ts) validates product, size, color and quantity. It uses [catalog prices](../src/lib/bag.ts) and checks available USDC again before payment. Other assets appear in the portfolio and are excluded from the balance decision. There is no conversion or split funding.
+2. **Was the payment submitted?** The [connection flow](../src/app/SandboxConnect.tsx) holds the account token in memory. A separate [payment session](../src/app/SandboxPayment.tsx) includes the amount, destination and transaction ID. Submission starts verification. It cannot confirm the order on its own.
+3. **Can the merchant count the sale?** The [ledger](../src/server/ledger.ts) checks signed updates against the stored order and ignores duplicate event IDs. [Transfer history](../src/server/settlement.ts) provides an independent verification path. A successful match must have the correct amount, destination, network, asset and account context. HTTP 200 acknowledges a notification even when the transfer failed.
 
-## Where the evidence comes from
+## How to read the dashboards
 
-| Surface | Data source | Limitation |
+| Question | Mesh Sandbox on localhost | Mock Demo on localhost or Vercel |
 | --- | --- | --- |
-| [Storefront](../src/app/page.tsx) | Bag in session storage and server responses | Demo approval selects a simulated outcome |
-| [Merchant](../src/app/merchant/page.tsx) | [Activity records](../src/lib/activity.ts) in local storage | Browser-specific history, with status derived from elapsed time |
-| [Developer](../src/app/developer/Console.tsx) | The same reference and recorded request measurements | Mesh payloads and SDK events are reconstructed examples |
-| [Webhook rehearsal](../src/server/rehearse.ts) | Isolated in-memory SQLite database | Independent of the storefront and merchant totals |
+| Where are orders stored? | [SQLite ledger](../src/server/ledger.ts) on the machine running the app | [Browser activity](../src/lib/activity.ts) for the current site |
+| What drives status? | Signed notifications or transfer history | After approval, the selected simulated outcome appears after ten seconds |
+| What does Merchant show? | [Server records](../src/server/merchant.ts), order lines and verification source | Simulated orders in the same browser and origin |
+| What does Developer show? | [Recorded observations](../src/server/observations.ts), redacted [event summaries](../src/lib/sandboxTrace.ts) and signed updates matched to the selected order | Browser request timings and reconstructed Mesh responses, callbacks and webhooks |
+| What if the balance is low? | A blocked checkout before submission | Choose Low balance to reproduce the same decision |
 
-The browser measures HTTP status and elapsed time for That’s All Kicks! calls. It cannot measure Mesh latency in mock mode. Older records without timings remain viewable. The merchant reference identifies a checkout in the browser. A separate transaction ID links a prepared payment to its example transfer event.
+The [checkout status view](../src/app/Settlement.tsx) makes up to ten checks while a payment remains pending, with three seconds between checks. **Refresh payment status** in Merchant asks the backend to recheck up to twelve recent pending or open sessions. The regular dashboard refresh reads saved records.
 
-## Before real fulfillment
-
-Replace the browser-derived outcome with a durable server-side order record. Verify the notification signature and payment details, handle repeated deliveries once, and reconcile missed updates. The local [ledger](../src/server/ledger.ts) exercises parts of this design. It does not update the storefront or authorize shipping.
+The [production route handler](../src/app/api/mesh/%5Boperation%5D/route.ts) restricts hosted checkout to explicit mock requests. Sandbox access, local diagnostics and webhook processing are disabled there. This project does not ship goods or use live funds.

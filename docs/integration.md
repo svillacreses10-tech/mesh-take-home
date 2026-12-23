@@ -1,80 +1,70 @@
-# Mesh integration status
+# Mesh sandbox walkthrough
 
 [Overview](../README.md) · [Architecture](architecture.md) · [Testing](testing.md)
 
-## Target purchase
+## Run the sandbox
 
-The Hopper costs **$50**. The target is a Coinbase payment in USDC over Ethereum to the following test wallet through Mesh Link.
+Allow about five minutes once you have a Mesh dashboard account with sandbox access. The [public preview](https://mesh-take-home.vercel.app/) runs Mock Demo only. You can review the code and try the public flow without an account.
 
-```text
-0x0Ff0000f0A0f0000F0F000000000ffFf00f0F0f0
-```
+1. Follow [Run locally](../README.md#run-locally) to install dependencies. If the dev server is running, stop it with Ctrl+C.
+2. In the Mesh dashboard, open **Account → API keys**. Under **Allowed Link URLs**, save `http://127.0.0.1:3000`. Use this exact origin in your browser. Allow time for the change to propagate.
+3. Copy [`.env.example`](../.env.example) to `.env.local` at the repository root if you do not already have one. Fill in `MESH_CLIENT_ID` and `MESH_SANDBOX_API_KEY` using your own client ID and sandbox API key. Leave the other defaults in place.
+4. Run `pnpm dev` and open [The Hopper](http://127.0.0.1:3000/#hopper). Confirm **Mesh sandbox** in the header before checkout. The selector appears when both credentials are present and remembers your choice in this tab.
+5. Choose one pair for **$50**. Select **Add to bag → Continue to checkout → Connect with Mesh**. Choose Coinbase, allow the sandbox pop-up and use a test account from the table below.
+6. Inspect **Crypto portfolio** and the available USDC. Select **Review 50 USDC in Mesh**. The payment session preselects sandbox Coinbase. Review the amount and any fee shown by Link before approving the test transfer.
+7. Wait for confirmation, then open [Merchant](http://127.0.0.1:3000/merchant). Find the order by reference and check its amount and settlement source. Choose **Inspect in Developer console** to follow the recorded events.
 
-The [checkout configuration](../src/lib/checkout.ts) supplies the destination. The [Link request builder](../src/lib/link.ts) supplies the network ID and transfer options. The demo assumes 1 USDC per dollar and zero fees. Validate fees and the received amount in the sandbox.
+### Coinbase test accounts
+
+| Username | What to demonstrate |
+| --- | --- |
+| `MeshUSDC` | A USDC-only portfolio for the $50 walkthrough. Check available USDC before submitting. |
+| `Mesh2` | Empty portfolio. The backend blocks checkout before a transfer is submitted. |
+| `Mesh` | A portfolio with several assets. Only USDC counts toward the purchase. |
+
+Use the shared **test** password `Pass123` and code `123456` when prompted for MFA. These are [Mesh’s published sandbox credentials](https://docs.meshconnect.com/resources/sandbox-testnets). Keep personal logins, API keys and webhook secrets out of the sign-in form.
+
+### Configuration and troubleshooting
+
+| Setting or symptom | What to do |
+| --- | --- |
+| Only Mock Demo appears | Use the local development server, check the two required variables and restart. The production build intentionally disables sandbox routes. |
+| Link does not open | Check the allowed origin including port, sandbox key and pop-up settings. The selector checks credential presence only. |
+| `MESH_MODE` | Keep the default `mock`. The local sandbox UI explicitly selects sandbox requests for connection, holdings and payment. |
+| `MESH_COINBASE_INTEGRATION_ID` | Optional provider override. Leave blank for the built-in sandbox Coinbase payment selection. |
+| `MESH_WEBHOOK_SECRET` | Optional for checkout. Required only to verify signed deliveries. |
+| Payment status remains unresolved | Use **Check payment status** or **Merchant → Refresh payment status** before attempting another payment. A missing result does not establish failure. |
+
+Keep the development server on loopback. Sandbox dashboards share the local SQLite ledger and have no merchant login. Keep `.env.local`, account tokens and raw payloads out of Git, screenshots and logs.
 
 ## Integration map
 
-| Step | That’s All Kicks! V0.12 | Sandbox work remaining |
+| Action | Application code | Mesh interaction |
 | --- | --- | --- |
-| Connect | Local sandbox opens the Web SDK with a server-issued Link token | Verify any optional provider preselection |
-| Authorize | The sandbox validates Coinbase and token presence on connection | Reconnect for a fresh check |
-| Read portfolio | `POST /api/mesh/holdings` retrieves sandbox positions from `POST /api/v1/holdings/get` | Check the final quote in Mesh |
-| Check balance | That’s All Kicks! prices the full bag and checks USDC only, treating missing USDC as zero | Mesh quotes fees separately |
-| Prepare payment | A second Link request in payment mode carries the total and transaction ID | Review the quoted fees before authorizing in Link |
-| Submit | The sandbox uses a second Link session, then checks the SDK callback against the order | Keep fulfillment disabled for test orders |
-| Resolve | Local sandbox checkout checks transfer history via the backend. The mock console models a webhook | Test signed notifications from Mesh through a dedicated HTTPS tunnel |
+| Start a connection | [SandboxConnect](../src/app/SandboxConnect.tsx) and [server client](../src/server/mesh.ts) | [Create Link token](https://docs.meshconnect.com/build/fetch-link-token) using `POST /api/v1/linktoken`, then launch the Web SDK |
+| Read Coinbase holdings | [Cart validation](../src/server/cart.ts) | Send the connected account token and provider type to [`POST /api/v1/holdings/get`](https://docs.meshconnect.com/api-reference/portfolio/get-holdings) |
+| Prepare payment | [Link options](../src/lib/link.ts) and [checkout settings](../src/lib/checkout.ts) | Recheck holdings, create a second Link token with the order ID and amount, then show the quote |
+| Submit | [SandboxPayment](../src/app/SandboxPayment.tsx) | Observe the SDK callback and begin server verification |
+| Verify | [Transfer lookup](../src/server/settlement.ts) and [ledger](../src/server/ledger.ts) | Query [Mesh transfer history](https://docs.meshconnect.com/api-reference/managed-transfers/get-transfers-initiated-by-mesh) or process a signed notification |
 
-In local development, allow the storefront origin in Mesh, set the client ID and sandbox key in `.env.local`, and restart the server. Select **Mesh sandbox** in the header, add a pair, continue to checkout, then **Connect with Mesh** and Coinbase. Allow the sandbox popup. Use only Mesh test accounts. The [connection component](../src/app/SandboxConnect.tsx) requests a connection with `mode: "sandbox"` and no demo header. The browser sends the account token and bag to the local holdings route with `X-Stride-Sandbox: 1`. The backend returns filtered positions and the balance decision. That’s All Kicks! does not persist the account token. Merchant reads sandbox orders from local SQLite. Developer shows separate sandbox and mock timelines. Sandbox records include selected SDK event names, browser request durations, balance decisions and matched notification summaries. Browser diagnostics never authorize settlement. The local dashboard has no merchant authentication and must remain on loopback.
+The required destination is `0x0Ff0000f0A0f0000F0F000000000ffFf00f0F0f0` on Ethereum. One Hopper sends **50 USDC** to the test wallet. A fee in Link can change the shopper’s total. The mock quote assumes zero fees.
 
-## Which mode is active?
+## Verification record
 
-- **Hosted site and local Mock demo** — The [browser client](../src/lib/demo.ts) sends `X-Stride-Demo: 1` on Link and holdings calls. This selects mock responses even when backend credentials are present. The client submits the bag and a demo account identifier for balance checks and payment preparation.
-- **Local development only** — The [server routes](../src/app/api/mesh/%5Boperation%5D/route.ts) also support separate requests without the demo header. Connection requests take `purpose: "connect"`. Holdings and payment preparation require an account access token and bag items (size, color index and quantity). The sandbox branch accepts `coinbase` (default) or `sandboxCoinbase` as the account type. Payment preparation also requires `purpose: "payment"`. The server recalculates the amount, checks holdings again and records the expected cents per transaction. The local checkout requests a sandbox payment session using the same sandbox header as holdings. It keeps the Coinbase connection in memory for that checkout only. After submission, the browser requests status for the current shopper and order. The server queries [Mesh transfer history](https://docs.meshconnect.com/api-reference/managed-transfers/get-transfers-initiated-by-mesh) by client transaction ID. A successful match requires the correct user, Coinbase source, Ethereum network, USDC, destination wallet and exact amount received. The local ledger stores the result. Pending checks stop after ten attempts and can be resumed manually. No webhook configuration is needed for this path.
-- **Production build** — Integration POST requests without the demo header, the rehearsal and webhook receiver are disabled. The hosted preview cannot receive sandbox callbacks. The health endpoint’s sandbox label identifies the target environment. It does not prove authentication.
-
-## Local configuration once access is available
-
-Copy [the example environment file](../.env.example) to `.env.local` in the repository root. Keep the development server private. Restart after changing configuration.
-
-| Variable | Purpose |
-| --- | --- |
-| `MESH_MODE` | Defaults to `mock`. Use `sandbox` only for separate local integration tests. |
-| `MESH_CLIENT_ID` | Server-side client identifier |
-| `MESH_SANDBOX_API_KEY` | Server-side sandbox credential |
-| `MESH_WEBHOOK_SECRET` | Required for webhook verification. Transfer history verification works without this secret. |
-| `MESH_COINBASE_INTEGRATION_ID` | Optional provider ID, once verified for the sandbox |
-
-Use sandbox values only. Keep keys, tokens and unredacted responses out of source control, screenshots and console logs. The server targets `https://sandbox-integration-api.meshconnect.com`. It has no live payment mode.
-
-## Sandbox acceptance checklist
-
-- [x] Authenticate a server request, obtain a Link token and launch the SDK.
-- [x] Connect a sandbox Coinbase account and compare the displayed portfolio with the API response.
-- [x] Confirm an empty account stops before payment. Verify the demo account picker can be removed from this path.
-- [x] Submit a two-pair 100 USDC sandbox payment on Ethereum. Verify destination, fee display and SDK response.
-- [x] Verify the actual callback and signed webhook payloads. Expose only the webhook path over HTTPS for local delivery testing.
-- [x] Match the transaction ID, amount, asset, provider, network and destination. Confirm repeat delivery cannot credit the sale twice.
-- [x] Show verified orders in the local merchant dashboard separately from browser demos.
-- [ ] Register a public HTTPS URL ending in `/api/mesh/webhook` only after configuring a dedicated callback receiver. The current deployed build disables this route.
-- [x] Show sandbox activity in Developer and distinguish measured events from simulations.
-
-## Reference material
-
-[Link tokens](https://docs.meshconnect.com/build/fetch-link-token) · [Web SDK](https://github.com/FrontFin/mesh-web-sdk) · [Holdings](https://docs.meshconnect.com/api-reference/portfolio/get-holdings) · [Webhooks](https://docs.meshconnect.com/resources/webhooks) · [Sandbox accounts](https://docs.meshconnect.com/resources/sandbox-testnets)
+- **Sandbox checkout** — Connected Coinbase through Mesh Link, retrieved the portfolio, submitted one Hopper for 50 USDC and confirmed the destination amount through transfer history. An empty test account also produced a blocked checkout.
+- **Signed webhooks** — Separate $100 sandbox orders received pending and successful updates through a temporary HTTPS tunnel. The local ledger matched the notifications to their orders. The public Vercel site has no sandbox receiver.
+- **Simulated decline** — Mock Demo reproduces a withdrawal limit after approval. The limit is an example chosen by the app. No deliberate Coinbase sandbox decline has been verified.
+- **Automated tests** — [Webhook tests](../tests/webhook.test.mjs) exercise modified messages, duplicate delivery and failed transfers. They use local fixtures and require no Mesh account.
 
 ## Local webhook setup
 
-1. Run `pnpm dev` and `pnpm webhook` in separate terminals in the project root. The receiver listens on `127.0.0.1:3101` and shares the sandbox SQLite ledger with checkout. It rejects requests until a signing secret is configured.
-2. For external testing, forward an HTTPS tunnel exclusively to port 3101. Keep the Next.js server on port 3000 private. Use a tunnel that preserves the raw body and signature header. Avoid recording request bodies.
-3. In Mesh, go to Account → API keys → Sandbox Transfer Webhook Callback URI. Register the HTTPS tunnel origin followed by `/api/mesh/webhook`. Use only the sandbox section. If the tunnel address changes, update the registration.
-4. Save the one-time signing key as `MESH_WEBHOOK_SECRET` in the ignored `.env.local` file. Restart both local processes. Keep the secret out of messages, logs and Git.
-5. Submit a new sandbox payment. Open the order in Developer → Sandbox webhooks to check its matched notifications. Open Merchant → Mesh sandbox and select the payment to see the verification source. History alone does not demonstrate webhook delivery.
-6. Deactivate the sandbox callback before retiring the public tunnel.
+Skip this section for the standard walkthrough. The checkout can verify settlement by polling. To demonstrate a new signed notification, use a separate [receiver](../scripts/webhook.mjs) alongside the local app.
 
-The receiver verifies the HMAC on the original bytes and checks the registered order before updating the ledger. Repeated events cannot increase volume twice. When the secret is configured, checkout allows one polling interval for delivery before querying transfer history. A matching signed success arriving after history is labeled with both sources.
+1. Run `pnpm dev` and `pnpm webhook` in separate terminals from the same repository root. The receiver listens on `127.0.0.1:3101`.
+2. Forward a public HTTPS tunnel only to port 3101. Preserve the raw request body and signature header. Keep port 3000 private.
+3. In Mesh, register the tunnel origin followed by `/api/mesh/webhook` under **Sandbox Transfer Webhook Callback URI**. Update the registration if the public address changes.
+4. Save the matching secret as `MESH_WEBHOOK_SECRET` in `.env.local`. Restart both processes.
+5. Submit a new sandbox payment. Inspect **Merchant → Settlement status** and **Developer → Sandbox webhooks** for the same order. A result from transfer history alone does not demonstrate delivery.
+6. Deactivate the temporary callback in Mesh before retiring the tunnel.
 
-Run `node --test tests/webhook.test.mjs` for isolated HTTP tests using temporary signing keys and in-memory orders. They do not contact Mesh or affect merchant totals. See [Mesh webhook documentation](https://docs.meshconnect.com/resources/webhooks).
-
-## Checkout improvements
-
-- [x] Preselect sandbox Coinbase for the payment session using its Mesh catalog integration ID. Payment review, explicit approval and MFA remain in Mesh Link.
+The receiver checks the [Mesh signature](https://docs.meshconnect.com/resources/webhooks) on the original bytes. When a signing secret is configured, the first status check gives the webhook one polling interval to arrive. A later matching signed success can add webhook evidence to an order already confirmed through history without crediting it twice.

@@ -1,51 +1,62 @@
-# That’s All Kicks! | Crypto checkout with Mesh
+# That’s All Kicks! · Crypto checkout with Mesh
 
-[Try the storefront](https://mesh-take-home.vercel.app/) · [Merchant dashboard](https://mesh-take-home.vercel.app/merchant) · [Developer console](https://mesh-take-home.vercel.app/developer)
+[Try the storefront](https://mesh-take-home.vercel.app/) · [Merchant dashboard](https://mesh-take-home.vercel.app/merchant) · [Developer console](https://mesh-take-home.vercel.app/developer) · [Run Mesh Sandbox locally](docs/integration.md#run-the-sandbox)
 
-That’s All Kicks! follows a $50 sneaker purchase from the shopper’s bag to the merchant’s payment history. A developer can open the same checkout by reference ID and see why it succeeded, stopped before submission, or failed after approval.
+**When can a merchant count a sale?** Follow a $50 sneaker purchase from a Coinbase portfolio check to a verified USDC payment on Ethereum. The merchant sees the order and amount. A developer can open the same reference to see where the payment succeeded or stopped.
 
-> **V0.12 · The Looney Collection**
-> In development with sandbox credentials, the header defaults to **Mesh sandbox**. The selection follows you across Store, Merchant and Developer in the same tab. Choose the environment before checkout. Select Coinbase and use a [Mesh sandbox test account](https://docs.meshconnect.com/resources/sandbox-testnets). That’s All Kicks! retrieves crypto balances and checks the full bag against USDC. Try `MeshUSDC` for a USDC portfolio, `Mesh2` for an empty account or `Mesh` for multiple assets. For an eligible bag, select **Review [amount] USDC in Mesh**, choose Coinbase if prompted, and review the test amount and fees before confirming. After submission, That’s All Kicks! checks the sandbox transfer history on the server before showing confirmation. No webhook registration is needed for local verification. Open Merchant to see local sandbox transfers. Use **Refresh payment status** in Transaction history to check recent unresolved sessions, or switch to Mock demo for browser-only data. Only verified successes contribute to sandbox volume. Open **Inspect in Developer console** from a payment to see its recorded events, timings, settlement source and matched webhook notifications. Earlier orders show only available records. See [local webhook setup](docs/integration.md#local-webhook-setup) for optional signed notifications.
->
-> The hosted site and **Mock demo** simulate the full checkout. The browser calls a working That’s All Kicks! backend that prices the bag and checks a sample USDC balance. Coinbase sign-in, Mesh responses, transfers and webhooks are simulated. No credentials or real funds are needed.
+| Choose a walkthrough | What runs | What you need |
+| --- | --- | --- |
+| **[Public demo](https://mesh-take-home.vercel.app/)** | The backend prices your bag. Coinbase, Mesh responses, approvals and transfer outcomes are simulated. | A browser |
+| **[Local sandbox](docs/integration.md#run-the-sandbox)** | Mesh Link, Coinbase test accounts, sandbox holdings and transfer verification | Node.js 24, pnpm 11.25.0 and your own Mesh sandbox credentials |
 
-![That’s All Kicks! storefront showing The Hopper, Wile E. and The Devil](docs/screenshots/store.png)
+Neither mode moves real funds. The public deployment keeps sandbox API access and local order history private.
 
-## The collection
+![The storefront features The Hopper for $50, Wile E. for $75 and The Devil for $100](docs/screenshots/store.png)
 
-The Hopper ($50) is the panel walkthrough. Wile E. ($75) and The Devil ($100) support mixed orders. The server prices each item from the catalog. One of each costs 225 USDC. Adding another Hopper brings the total to 275 USDC, which exceeds the funded mock balance by 25 USDC.
+## Try the public demo in two minutes
 
-## Follow one payment
+1. **Store** — Choose [The Hopper](https://mesh-take-home.vercel.app/#hopper), select a size and add one pair. Continue to checkout, choose **Connect with Mesh** and select **Funded**. Expand **View portfolio** and confirm the 50 USDC demo payment.
+2. **Merchant** — Open [Payment activity](https://mesh-take-home.vercel.app/merchant) in the same browser. After ten seconds the order shows **Confirmed** and confirmed volume increases by $50. Open the order to inspect its items.
+3. **Developer** — Select **Inspect in Developer console**. Open **Balance check** to see the server’s decision, then **Architecture** to trace the same step across systems.
 
-1. **Shopper** — Choose The Hopper ($50), select a size, and add one pair to the bag. Continue to checkout, select **Connect with Mesh**, then **Funded**. Expand **View portfolio** to see the sample holdings. Continue and confirm the 50 USDC demo payment.
-2. **Merchant** — Open **Merchant** in the same browser. The transaction stays pending for ten seconds. Once confirmed, it adds $50 to confirmed volume. Open the row to see the items and payment history.
-3. **Developer** — Choose **Inspect in Developer console** from the transaction. Select **Balance check** to see the backend decision. Switch to **Architecture** to follow the same step across systems.
-
-For a useful contrast, repeat the purchase with **Simulate a failed transfer** checked. Open **Transfer update**. The simulated webhook received HTTP 200 while the transfer failed. The merchant’s confirmed volume stays unchanged.
+To reproduce a decline, repeat the funded checkout and select **Simulate a failed transfer** before approving. The simulated webhook receives HTTP 200 because the store acknowledged the notification. The transfer failed, so the order adds $0 to confirmed volume.
 
 | [Merchant](docs/screenshots/merchant.png) | [Developer](docs/screenshots/developer.png) |
 | --- | --- |
-| ![A confirmed $225 mixed order](docs/screenshots/merchant.png) | ![Developer timeline for the same 225 USDC payment](docs/screenshots/developer.png) |
+| ![Merchant view of a confirmed $225 mixed order](docs/screenshots/merchant.png) | ![Developer timeline for the same 225 USDC demo payment](docs/screenshots/developer.png) |
 
-These previews use sample orders. A new browser starts empty. Keep all three views on the same site because local and hosted histories are separate.
+The screenshots show one of each model. A fresh browser starts with an empty demo history.
+
+## Case study requirements
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Launch Mesh Link and connect Coinbase | [Connection flow](src/app/SandboxConnect.tsx) · [Server client](src/server/mesh.ts) | Sandbox verified |
+| Read and display the Coinbase portfolio using the access token | [Holdings request](src/server/mesh.ts) · [Portfolio display](src/app/SandboxConnect.tsx) | Sandbox verified |
+| Pay for a $50 pair of shoes in USDC through Link | [The Hopper and bag pricing](src/lib/bag.ts) · [Payment UI](src/app/SandboxPayment.tsx) | Sandbox verified for one pair |
+| Send to the supplied test wallet on Ethereum | [Destination](src/lib/checkout.ts) · [Transfer options](src/lib/link.ts) | Sandbox verified for 50 USDC |
+| Verify the outcome end to end | [Transfer history](src/server/settlement.ts) · [Signed notifications](src/server/ledger.ts) | $50 confirmed by polling and separate $100 orders confirmed by webhook |
+| Explore additional use cases | [Merchant](src/app/merchant/page.tsx) · [Developer](src/app/developer/Console.tsx) | Sandbox order inspection, mixed-price mock checkout and simulated decline |
+
+See the [verification notes](docs/integration.md#verification-record) for the distinction between a blocked checkout and a failed transfer.
 
 ## Run locally
 
-Use Node.js 24 and pnpm 11.25.0. Run these commands from the repository root.
+From a terminal with Node.js 24 and pnpm 11.25.0 installed, run the following commands.
 
 ```sh
+git clone https://github.com/svillacreses10-tech/mesh-take-home.git
+cd mesh-take-home
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [That’s All Kicks! on localhost](http://127.0.0.1:3000/). Leave the default mock configuration in place. Stop the server with Ctrl+C.
+Open [the local storefront](http://127.0.0.1:3000/). With no credentials the app runs in Mock Demo. For the actual Mesh integration, follow the [sandbox setup](docs/integration.md#run-the-sandbox). The standard sandbox walkthrough works without a tunnel.
 
-## Explore the implementation
+## Technical guides
 
-| Guide | What to look for |
-| --- | --- |
-| [Architecture](docs/architecture.md) | Which component makes each decision and why a blocked checkout differs from a failed payment |
-| [Mesh integration](docs/integration.md) | Endpoint mapping, local configuration and remaining sandbox work |
-| [Testing and deployment](docs/testing.md) | Reproducible checkout scenarios, automated checks and Vercel setup |
+- [Architecture](docs/architecture.md) follows one payment from the shopper to the merchant ledger.
+- [Mesh integration](docs/integration.md) covers sandbox accounts, API calls and optional webhooks.
+- [Testing and deployment](docs/testing.md) covers reproducible scenarios, automated checks and Vercel.
 
-The Next.js routes live in [src/app](src/app). [Shared TypeScript modules](src/lib) define bag pricing, payment configuration and activity history. [Server modules](src/server) isolate the Mesh client and webhook rehearsal. [Tests](tests) cover pricing, payment states, request construction and notification handling.
+V0.12.1 updates the documentation for the V0.12 application.
