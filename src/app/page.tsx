@@ -4,23 +4,20 @@ import {EnvironmentPicker,useEnvironment} from "./Environment";
 import SandboxConnect from "./SandboxConnect";
 import {portfolio,session} from "@/lib/demo";
 import { delay, logAttempt,type Evidence,type Metric } from "@/lib/activity";
-import { checkout } from "@/lib/checkout";
+import {Shoe,Collection,BagButton} from "./Collection";
 
-import {colors,sizes,count,cost,maxPerLine,addPair,type Pair} from "@/lib/bag";
+import {products,productOf,sizes,count,cost,maxPerLine,addPair,type Pair} from "@/lib/bag";
 const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 type Step = "store"|"checkout"|"review"|"processing"|"failed"|"done"|"sandboxDone";
 type Popup = "bag"|"connect"|"approve"|"receipt"|"guide"|"zoom";
 function Quantity({value,change,label,max=maxPerLine}:{value:number;max?:number;change:(v:number)=>void;label:string}){
   return <span className="counter"><button aria-label={"Decrease quantity "+label} disabled={value<=1} onClick={()=>change(value-1)}>−</button><b aria-live="polite">{value}</b><button aria-label={"Increase quantity "+label} disabled={value>=max} onClick={()=>change(value+1)}>+</button></span>
 }
-function Shoe({color}:{color:number}){
-  return <img src="/aero.png" className={"shoe tone"+color} alt={"Aero Runner 01 in "+colors[color]}/>;
-}
 function Line({label,value}:{label:string;value:string}){
   return <div className="line"><span>{label}</span><b>{value}</b></div>
 }
 function Item({pair}:{pair:Pair}){
-  return <div className="item"><Shoe color={pair.color}/><div><b>Aero Runner 01</b><p>{colors[pair.color]}</p><p>US {pair.size} · {pair.qty} {pair.qty===1?"pair":"pairs"}</p></div><b>{dollars(cost([pair]))}</b></div>
+  return <div className="item"><Shoe color={pair.color}/><div><b>{productOf(pair).name}</b><p>{productOf(pair).color}</p><p>US {pair.size} · {pair.qty} {pair.qty===1?"pair":"pairs"}</p></div><b>{dollars(cost([pair]))}</b></div>
 }
 function Modal({kind,close,children}:{kind:Popup;close:()=>void;children:React.ReactNode}){
   const ref=useRef<HTMLDialogElement>(null);
@@ -36,6 +33,23 @@ export default function Store(){
   const [popup,open]=useState<Popup|null>(null);
   const [size,choose]=useState(8);
   const [color,paint]=useState(0);
+  const [detail,setDetail]=useState(false);
+  const product=products[color];
+  useEffect(()=>{
+    const readProduct=()=>{
+      const index=products.findIndex(p=>location.hash==="#"+p.id);
+      setDetail(index!==-1);
+      if(index!==-1)paint(index);
+      setQty(1);window.scrollTo(0,0);
+    };
+    readProduct();
+    window.addEventListener("hashchange",readProduct);
+    return ()=>window.removeEventListener("hashchange",readProduct);
+  },[]);
+  function browse(){
+    history.replaceState(history.state,"",location.pathname);
+    setDetail(false);go("store");window.scrollTo(0,0);
+  }
   const [items,put]=useState<Pair[]>([]);
   const [qty,setQty]=useState(1);
   const [fundedAccount,fund]=useState(false);
@@ -47,7 +61,7 @@ export default function Store(){
     if(busy)return;
     loading(true);warn("");
     try{await action()}catch(error){
-      warn((error instanceof Error && error.message.startsWith("STRIDE ")?error.message:"Connection unavailable")+". Please retry.");
+      warn((error instanceof Error && error.message.startsWith("The store ")?error.message:"Connection unavailable")+". Please retry.");
     }finally{loading(false)}
   }
   function connect(){return run(async()=>{
@@ -70,17 +84,16 @@ export default function Store(){
   const [fail,simulateFailure]=useState(false);
   const [order,record]=useState("");
   const [when,date]=useState("");
-  const [angle,view]=useState(0);
   const [loaded,ready]=useState(false);
   useEffect(()=>{
-    const saved=sessionStorage.getItem("stride-bag-v2");
+    const saved=sessionStorage.getItem("kicks-bag-v1");
     if(saved){const item=JSON.parse(saved);const bag:Pair[]=Array.isArray(item)?item:[{...item,qty:1}];
-      put(bag.map(p=>({...p,qty:Math.min(p.qty,maxPerLine)})));if(bag.length){choose(bag[0].size);paint(bag[0].color)}}
+      put(bag.map(p=>({...p,qty:Math.min(p.qty,maxPerLine)})));}
     ready(true)
   },[]);
   useEffect(()=>{if(loaded){
-    if(items.length && step!=="done" && step!=="sandboxDone" && (step!=="processing" || fail)) sessionStorage.setItem("stride-bag-v2",JSON.stringify(items));
-    else sessionStorage.removeItem("stride-bag-v2")
+    if(items.length && step!=="done" && step!=="sandboxDone" && (step!=="processing" || fail)) sessionStorage.setItem("kicks-bag-v1",JSON.stringify(items));
+    else sessionStorage.removeItem("kicks-bag-v1")
   }},[loaded,items,step,fail]);
   useEffect(()=>{
     window.scrollTo(0,0);
@@ -105,7 +118,7 @@ export default function Store(){
   const balance=decision?.available??0;
   const ok=decision?.eligible;
   const lines=items.map(pair=>{
-    const label=colors[pair.color]+" US "+pair.size;
+    const label=productOf(pair).color+" US "+pair.size;
     return <div className="orderLine" key={label}>
       <Item pair={pair}/>
       {popup==="bag"&&<div className="editLine">
@@ -119,23 +132,21 @@ export default function Store(){
   return <>
     <EnvironmentPicker disabled={busy||step!=="store"} onSwitch={()=>warn("")}/>
     {step==="store" ? <>
-      <div className="trail"><span>Store　 /　 Running　 /　 <b>Aero Runner 01</b></span>
-        <button onClick={()=>open("bag")} className="bagBtn"><svg width="19" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 7h16l1 15H3zM8 9V5a4 4 0 0 1 8 0v4"/></svg>Bag ({count(items)})</button></div>
+      <BagButton count={count(items)} show={()=>open("bag")}/>
+      {!detail?<Collection select={i=>{location.hash=products[i].id}}/>:<>
+      <div className="trail"><button onClick={browse}>← The Looney Collection</button><b>{product.name}</b></div>
       <section className="product">
-        <div className={"gallery view"+angle}>
+        <div className="gallery">
           <button className="photo" onClick={()=>open("zoom")} aria-label="Zoom product image"><Shoe color={color}/></button>
-          <small className="badge">New release</small>
           <button className="expand" aria-label="Enlarge" onClick={()=>open("zoom")}>↗</button>
-          <div className="pager"><button aria-label="Previous view" onClick={()=>view((angle+2)%3)}>←</button>
-            <span>0{angle+1} / 03</span><button aria-label="Next view" onClick={()=>view((angle+1)%3)}>→</button></div>
         </div>
         <div className="info">
-          <small className="eyebrow">Road running</small>
-          <h1>Aero Runner 01</h1><div className="price">{dollars(checkout.priceCents)}</div>
-          <p>Lightweight mesh, a cushioned sole and a reflective finish. Built for daily miles on city streets.</p>
+          <small className="eyebrow">{product.style}</small>
+          <h1>{product.name}</h1><div className="price">{dollars(product.cents)}</div>
+          <p>{product.description}</p>
           <hr/>
-          <b>Color</b>　{colors[color]}
-          <div className="swatches">{colors.map((c,i)=><button key={c} aria-label={c} aria-pressed={i===color} onClick={()=>{paint(i);setQty(1)}}><Shoe color={i}/></button>)}</div>
+          <b>Color</b>　{product.color}<p>Explore the collection</p>
+          <div className="swatches">{products.map((p,i)=><button key={p.id} aria-label={p.name} aria-pressed={i===color} onClick={()=>{location.hash=p.id}}><Shoe color={i}/></button>)}</div>
           <div className="line"><b>Select size (US)</b><button className="link" onClick={()=>open("guide")}>Size guide</button></div>
           <div className="sizes">{sizes.map(n=><button key={n} aria-pressed={size===n} onClick={()=>{choose(n);setQty(1)}}>{n}</button>)}</div>
           <div className="line">
@@ -146,26 +157,26 @@ export default function Store(){
             Limit {maxPerLine} per size and color{inBag&&remaining>0?" · "+inBag+" in bag":""}
           </div>
           {remaining>0?<button className="cta" onClick={()=>{
-            put(addPair(items,{size,color,qty:toAdd}));
+            put(addPair(items,{product:product.id,size,color,qty:toAdd}));
             setQty(1);
             open("bag");
-          }}>Add to bag <span>{dollars(toAdd*checkout.priceCents)} →</span></button>
+          }}>Add to bag <span>{dollars(toAdd*product.cents)} →</span></button>
           :<button className="cta" onClick={()=>open("bag")}>View bag <span>→</span></button>}
           <div className="trust">Free shipping　 ·　 Pay with crypto via <b>Mesh</b></div>
         </div>
-      </section>
+      </section></>}
     </> : items.length>0 && <div className="flow">
       <small>{sandbox ? "Mesh sandbox · Test payment" : "Simulated checkout · No real funds"}</small>
       {step==="sandboxDone" && <>
-        <div className="tick">✓</div>
+        <div className="finale">That’s all, folks!</div>
         <h2>Sandbox payment confirmed</h2>
         <p style={{overflowWrap:"anywhere"}}>Reference · {order}</p>
         {summary}
         <p>Mesh verified the transfer. No real funds moved.</p>
-        <button className="cta" onClick={()=>{put([]);setQty(1);go("store")}}>Continue shopping <span>→</span></button>
+        <button className="cta" onClick={()=>{put([]);setQty(1);browse()}}>Continue shopping <span>→</span></button>
       </>}
       {step==="checkout" && <><h2>Checkout</h2>{summary}
-        {sandbox ? <SandboxConnect items={items} onConfirmed={reference=>{sessionStorage.removeItem("stride-bag-v2");record(reference);go("sandboxDone")}}/> : <><h3>Payment method</h3><div className="method"><b>◉　Pay with crypto</b><p>Coinbase · USDC on Ethereum</p></div>
+        {sandbox ? <SandboxConnect items={items} onConfirmed={reference=>{sessionStorage.removeItem("kicks-bag-v1");record(reference);go("sandboxDone")}}/> : <><h3>Payment method</h3><div className="method"><b>◉　Pay with crypto</b><p>Coinbase · USDC on Ethereum</p></div>
         <button className="cta" disabled={busy} onClick={connect}>Connect with Mesh <span>↗</span></button></>}
         <button className="back" disabled={busy} onClick={()=>{go("store");open("bag")}}>Back to bag</button></>}
       {step==="review" && <><h2>Review payment</h2>{lines}
@@ -178,18 +189,18 @@ export default function Store(){
         <button className="back" disabled={busy} onClick={()=>go("checkout")}>Back to checkout</button></>}
       {step==="processing" && <div role="status"><div className="spinner"/><h2>Processing payment</h2><p>{total} USDC submitted. Waiting for simulated confirmation on Ethereum.</p></div>}
       {step==="failed" && <><h2>Transfer failed</h2><p>Demo transfer #{order} was declined. No funds moved.</p><button className="cta" onClick={()=>{simulateFailure(false);go("review")}}>Try again →</button></>}
-      {step==="done" && <><div className="tick">✓</div><h2>Order confirmed</h2><p>Demo order #{order} · No payment or shipment was made.</p>
+      {step==="done" && <><div className="finale">That’s all, folks!</div><h2>Order confirmed</h2><p>Demo order #{order} · No payment or shipment was made.</p>
         {lines}<Line label="Paid in demo" value={total+" USDC"}/><Line label="Status" value="Confirmed"/>
         <button className="cta" onClick={()=>open("receipt")}>View receipt <span>↗</span></button>
-        <button className="back" onClick={()=>{put([]);go("store")}}>Continue shopping</button></>}
+        <button className="back" onClick={()=>{put([]);browse()}}>Continue shopping</button></>}
     </div>}
-    {!popup&&busy&&<p role="status">Contacting STRIDE…</p>}
+    {!popup&&busy&&<p role="status">Contacting the store…</p>}
     {!popup&&problem&&<p role="alert">{problem}</p>}
     {popup && <Modal kind={popup} close={()=>{if(!busy){warn("");open(null)}}}>
       {busy&&<p role="status">Retrieving holdings…</p>}{problem&&<p role="alert">{problem}</p>}
       {popup==="bag" && <><h2>Your bag ({count(items)})</h2>{items.length?<>{summary}
         <button className="cta" onClick={()=>go("checkout")}>Continue to checkout <span>→</span></button></>:<p>Your bag is empty.</p>}
-        <button className="back" onClick={()=>open(null)}>Continue shopping</button></>}
+        <button className="back" onClick={browse}>Continue shopping</button></>}
       {popup==="guide" && <><h2>Size guide</h2><p>Approximate foot lengths for this demo model.</p>{sizes.map(n=><Line key={n} label={"US "+n} value={(18+n)+" cm"}/>)}</>}
       {popup==="zoom" && <Shoe color={color}/>}
       {popup==="connect" && <><small>Mesh Link · Simulation</small><h2>Connect Coinbase</h2><p>Choose a sample account. Authentication is simulated. No login or code required.</p>

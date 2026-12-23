@@ -4,7 +4,7 @@
 
 ## Target purchase
 
-One Aero Runner 01 costs **$50**. The target is a Coinbase payment in USDC over Ethereum to the following test wallet through Mesh Link.
+The Hopper costs **$50**. The target is a Coinbase payment in USDC over Ethereum to the following test wallet through Mesh Link.
 
 ```text
 0x0Ff0000f0A0f0000F0F000000000ffFf00f0F0f0
@@ -14,17 +14,17 @@ The [checkout configuration](../src/lib/checkout.ts) supplies the destination. T
 
 ## Integration map
 
-| Step | STRIDE V0.11 | Sandbox work remaining |
+| Step | That’s All Kicks! V0.12 | Sandbox work remaining |
 | --- | --- | --- |
 | Connect | Local sandbox opens the Web SDK with a server-issued Link token | Verify any optional provider preselection |
 | Authorize | The sandbox validates Coinbase and token presence on connection | Reconnect for a fresh check |
 | Read portfolio | `POST /api/mesh/holdings` retrieves sandbox positions from `POST /api/v1/holdings/get` | Check the final quote in Mesh |
-| Check balance | STRIDE prices the full bag and checks USDC only, treating missing USDC as zero | Mesh quotes fees separately |
+| Check balance | That’s All Kicks! prices the full bag and checks USDC only, treating missing USDC as zero | Mesh quotes fees separately |
 | Prepare payment | A second Link request in payment mode carries the total and transaction ID | Review the quoted fees before authorizing in Link |
 | Submit | The sandbox uses a second Link session, then checks the SDK callback against the order | Keep fulfillment disabled for test orders |
 | Resolve | Local sandbox checkout checks transfer history via the backend. The mock console models a webhook | Test signed notifications from Mesh through a dedicated HTTPS tunnel |
 
-In local development, allow the storefront origin in Mesh, set the client ID and sandbox key in `.env.local`, and restart the server. Select **Mesh sandbox** in the header, add a pair, continue to checkout, then **Connect with Mesh** and Coinbase. Allow the sandbox popup. Use only Mesh test accounts. The [connection component](../src/app/SandboxConnect.tsx) requests a connection with `mode: "sandbox"` and no demo header. The browser sends the account token and bag to the local holdings route with `X-Stride-Sandbox: 1`. The backend returns filtered positions and the balance decision. STRIDE does not persist the account token. Merchant reads sandbox orders from local SQLite. Developer shows separate sandbox and mock timelines. Sandbox records include selected SDK event names, browser request durations, balance decisions and matched notification summaries. Browser diagnostics never authorize settlement. The local dashboard has no merchant authentication and must remain on loopback.
+In local development, allow the storefront origin in Mesh, set the client ID and sandbox key in `.env.local`, and restart the server. Select **Mesh sandbox** in the header, add a pair, continue to checkout, then **Connect with Mesh** and Coinbase. Allow the sandbox popup. Use only Mesh test accounts. The [connection component](../src/app/SandboxConnect.tsx) requests a connection with `mode: "sandbox"` and no demo header. The browser sends the account token and bag to the local holdings route with `X-Stride-Sandbox: 1`. The backend returns filtered positions and the balance decision. That’s All Kicks! does not persist the account token. Merchant reads sandbox orders from local SQLite. Developer shows separate sandbox and mock timelines. Sandbox records include selected SDK event names, browser request durations, balance decisions and matched notification summaries. Browser diagnostics never authorize settlement. The local dashboard has no merchant authentication and must remain on loopback.
 
 ## Which mode is active?
 

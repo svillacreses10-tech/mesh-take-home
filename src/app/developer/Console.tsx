@@ -24,15 +24,15 @@ function Inspector({row,now,diagram,setDiagram,metrics,notifications,focusId}:{f
   const event=events[active]??events.at(-1)!;
   const summaries=sandbox?events.map(e=>e.summary):[
     "Mesh issued a Link token to initialize the connection session.",
-    "The exchange authorized access. STRIDE received an access token for account requests.",
+    "The exchange authorized access. The store received an access token for account requests.",
     "The connected account returned "+events[3].input.available+" USDC in available funds.",
     state==="Blocked"?"The balance was "+events[3].output.shortfall+" USDC short. Checkout stopped before submission.":"The available USDC balance covered the purchase amount.",
-    "The shopper authorized the transfer. STRIDE is awaiting the final payment status.",
-    state==="Failed"?"The exchange declined the transfer due to a withdrawal limit. STRIDE acknowledged the webhook with HTTP 200.":"The webhook reported a successful transfer. STRIDE acknowledged receipt with HTTP 200.",
-    state==="Failed"?"The order remains unfulfilled. Confirmed volume did not change.":"STRIDE matched the payment to the order and approved fulfillment."
+    "The shopper authorized the transfer. The store is awaiting the final payment status.",
+    state==="Failed"?"The exchange declined the transfer due to a withdrawal limit. The store acknowledged the webhook with HTTP 200.":"The webhook reported a successful transfer. The store acknowledged receipt with HTTP 200.",
+    state==="Failed"?"The order remains unfulfilled. Confirmed volume did not change.":"The store matched the payment to the order and approved fulfillment."
   ];
-  if(!sandbox && row.evidence?.decision)summaries[3]="STRIDE’s backend checked the full order against available USDC. "+summaries[3];
-  if(!sandbox && row.evidence?.payment)summaries.splice(4,0,"STRIDE prepared a second Link session with the amount, destination and transaction ID. Approval is still pending.");
+  if(!sandbox && row.evidence?.decision)summaries[3]="The store’s backend checked the full order against available USDC. "+summaries[3];
+  if(!sandbox && row.evidence?.payment)summaries.splice(4,0,"The store prepared a second Link session with the amount, destination and transaction ID. Approval is still pending.");
   const clock=(n:number)=>new Date(n).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit"});
   async function copy(){
     try{
@@ -63,7 +63,7 @@ function Inspector({row,now,diagram,setDiagram,metrics,notifications,focusId}:{f
       <button aria-pressed={!diagram} onClick={()=>setDiagram(false)}>Event timeline</button>
       <button aria-pressed={diagram} onClick={()=>setDiagram(true)}>Architecture</button>
     </div>
-    <p className="viewHint">{sandbox?"This view shows recorded sandbox events.":diagram?"The browser calls STRIDE’s backend. Mesh, exchange and webhook interactions show the planned integration.":"The timeline lists the events for this checkout in order."} Select a step to inspect its summary and data in <button aria-controls="event-details" onClick={()=>{const panel=document.getElementById("event-details");panel?.focus({preventScroll:true});panel?.scrollIntoView({block:"start"})}}>Event details</button><span className={diagram?"mapBelow":"listBelow"}> below</span>.</p>
+    <p className="viewHint">{sandbox?"This view shows recorded sandbox events.":diagram?"The browser calls The store’s backend. Mesh, exchange and webhook interactions show the planned integration.":"The timeline lists the events for this checkout in order."} Select a step to inspect its summary and data in <button aria-controls="event-details" onClick={()=>{const panel=document.getElementById("event-details");panel?.focus({preventScroll:true});panel?.scrollIntoView({block:"start"})}}>Event details</button><span className={diagram?"mapBelow":"listBelow"}> below</span>.</p>
     <div className={diagram?"split mapMode":"split"}>
       {diagram?<Architecture sandbox={sandbox} events={events} state={state} active={active} choose={choose}/>: (
       <div className="stream">
@@ -78,10 +78,10 @@ function Inspector({row,now,diagram,setDiagram,metrics,notifications,focusId}:{f
         <h3><span>Event details</span> <button onClick={copy}>{copied||"Copy JSON"}</button></h3>
         <h4 aria-live="polite"><small>Step {active+1}</small> {event.label}</h4>
         {event.local&&<div className="measured">
-          <b>STRIDE backend · Browser round trip</b>
+          <b>Store backend · Browser round trip</b>
           <div className="route"><code>{event.local.path}</code><span>HTTP {event.local.status} · {event.local.ms} ms</span></div>
         </div>}
-        <small>{sandbox?event.kind+" · Sandbox"+(event.at?" · "+clock(event.at):""):event.kind==="API"?"Mesh API · Simulated":event.kind==="Backend"?"STRIDE backend · Holdings response":event.kind==="App"?"STRIDE logic":event.kind+" · Simulated"}</small>
+        <small>{sandbox?event.kind+" · Sandbox"+(event.at?" · "+clock(event.at):""):event.kind==="API"?"Mesh API · Simulated":event.kind==="Backend"?"Store backend · Holdings response":event.kind==="App"?"The store logic":event.kind+" · Simulated"}</small>
         <div className="route"><code>{event.action}</code><span>{event.result}</span></div>
         <p className="eventSummary">{summaries[active]}</p>
         <small>{sandbox?"Recorded input":event.kind==="API"||event.kind==="Webhook"?"Request":"Input"}</small>

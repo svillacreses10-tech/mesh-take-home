@@ -35,7 +35,7 @@ if(import.meta.main){
   const server=receiver(db,secret);
   server.on("close",()=>db.close());
   server.listen(3101,"127.0.0.1",()=>{
-    console.log("STRIDE sandbox webhook · http://127.0.0.1:3101/api/mesh/webhook");
+    console.log("That’s All Kicks! sandbox webhook · http://127.0.0.1:3101/api/mesh/webhook");
     if(!secret?.trim())console.log("Disabled until MESH_WEBHOOK_SECRET is set. Restart after setup.");
   });
 }

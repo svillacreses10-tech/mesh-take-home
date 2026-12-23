@@ -1,5 +1,6 @@
 "use client";
-import {colors,count} from "@/lib/bag";
+import {Shoe} from "../Collection";
+import {productOf,count,type Pair} from "@/lib/bag";
 import "./merchant.css";
 import {EnvironmentPicker,useEnvironment} from "../Environment";
 import CopyReference from "../CopyReference";
@@ -15,7 +16,7 @@ function Details({entry,now}:{entry:MerchantEntry;now:number}){
   const state=statusOf(entry,now);
   const blocked=state==="Blocked";
   const sandbox="sandbox" in entry;
-  const items=entry.items??(sandbox?[]:[{size:entry.size,color:entry.color,qty:1}]);
+  const items:Pair[]=entry.items??(sandbox?[]:[{size:entry.size,color:entry.color,qty:1}]);
   const pairs=count(items);
   const events=[
     "Coinbase account connected",
@@ -29,7 +30,14 @@ function Details({entry,now}:{entry:MerchantEntry;now:number}){
     <div className="line"><strong>{dollars(entry.cents)}</strong><span className={"pill "+state}>{state}</span></div>
     <h3>Order details {pairs>0 && <>· {pairs} {pairs===1?"pair":"pairs"}</>}</h3>
     {!items.length && <p>Item details and checkout time were not recorded for this earlier payment.</p>}
-    {items.map(p=><div className="orderLine" key={p.color+"-"+p.size}><div className="item"><img src="/aero.png" alt="" className={"shoe tone"+p.color}/><div><b>Aero Runner 01</b><p>{colors[p.color]} · US {p.size}</p><p>{p.qty} × {dollars(entry.cents/pairs)}</p></div><b>{dollars(entry.cents*p.qty/pairs)}</b></div></div>)}
+    {items.map(p=>{
+      const product=productOf(p);
+      return <div className="orderLine" key={p.color+"-"+p.size}><div className="item">
+        {p.product?<Shoe color={p.color}/>:<img src="/aero.png" alt="" className={"shoe tone"+p.color}/>}
+        <div><b>{product.name}</b><p>{product.color} · US {p.size}</p><p>{p.qty} × {dollars(product.cents)}</p></div>
+        <b>{dollars(product.cents*p.qty)}</b>
+      </div></div>
+    })}
     <div className="line">Payment source <b>Coinbase</b></div>
     <div className="line">Asset / Network <b>USDC / Ethereum</b></div>
     {sandbox ? <><div className="method">

@@ -3,6 +3,18 @@ import assert from "node:assert/strict";
 import {client} from "../src/server/mesh.ts";
 import {assessCart} from "../src/server/cart.ts";
 
+test("collection prices are computed on the server for mixed orders",async()=>{
+  const items=["hopper","wile","devil"].map((product,color)=>({product,color,size:8,qty:1}));
+  const api={holdings:async()=>[{symbol:"USDC",amount:250}]};
+  const assess=items=>assessCart(api,"mock","payment",{purpose:"payment",accessToken:"demo-funded",items});
+  assert.equal((await assess([items[0]])).cents,5000);
+  assert.equal((await assess(items)).cents,22500);
+  assert.equal(await assess([{...items[1],color:0}]),null);
+  assert.equal(await assess([{...items[2],cents:1}]),null);
+  items[0].qty=2;
+  assert.deepEqual((await assess(items)).decision,{available:250,amount:275,eligible:false,shortfall:25});
+});
+
 const account={accessToken:"example-account-token",type:"sandboxCoinbase"};
 const items=[{size:8,color:0,qty:2},{size:7,color:1,qty:1}];
 const sandbox={MESH_MODE:"sandbox",MESH_CLIENT_ID:"test",MESH_SANDBOX_API_KEY:"fake"};

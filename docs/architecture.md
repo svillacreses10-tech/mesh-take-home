@@ -1,16 +1,16 @@
-# How STRIDE tracks a payment
+# How That’s All Kicks! tracks a payment
 
 [Overview](../README.md) · [Integration](integration.md) · [Testing](testing.md)
 
-A shopper can buy several sizes and colors in one order. STRIDE assigns the checkout one reference and counts the total once, after confirmation. For example, one Cobalt pair and two Coral pairs create one payment for 150 USDC.
+A shopper can buy several sizes and colors in one order. That’s All Kicks! assigns the checkout one reference and counts the total once, after confirmation. For example, one Cobalt pair and two Coral pairs create one payment for 150 USDC.
 
 ## What runs today
 
 ```mermaid
 sequenceDiagram
     actor Shopper
-    participant UI as STRIDE storefront
-    participant API as STRIDE backend
+    participant UI as That’s All Kicks! storefront
+    participant API as That’s All Kicks! backend
     participant Mock as Mock Mesh client
     participant History as Browser history store
     Shopper->>UI: Connect with Mesh
@@ -36,7 +36,7 @@ sequenceDiagram
     end
 ```
 
-The in-app **Architecture** view also depicts the planned Mesh and Coinbase interactions. The diagram above limits itself to the running demo. The mock client runs inside the STRIDE server process.
+The in-app **Architecture** view also depicts the planned Mesh and Coinbase interactions. The diagram above limits itself to the running demo. The mock client runs inside the That’s All Kicks! server process.
 
 ## Three decisions that matter
 
@@ -53,7 +53,7 @@ The in-app **Architecture** view also depicts the planned Mesh and Coinbase inte
 | [Developer](../src/app/developer/Console.tsx) | The same reference and recorded request measurements | Mesh payloads and SDK events are reconstructed examples |
 | [Webhook rehearsal](../src/server/rehearse.ts) | Isolated in-memory SQLite database | Independent of the storefront and merchant totals |
 
-The browser measures HTTP status and elapsed time for STRIDE calls. It cannot measure Mesh latency in mock mode. Older records without timings remain viewable. The merchant reference identifies a checkout in the browser. A separate transaction ID links a prepared payment to its example transfer event.
+The browser measures HTTP status and elapsed time for That’s All Kicks! calls. It cannot measure Mesh latency in mock mode. Older records without timings remain viewable. The merchant reference identifies a checkout in the browser. A separate transaction ID links a prepared payment to its example transfer event.
 
 ## Before real fulfillment
 

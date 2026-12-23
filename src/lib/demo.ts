@@ -10,7 +10,7 @@ async function request(path:string,body:Record<string,unknown>){
   });
   const data=await response.json();
   const metric:Metric={ms:Math.round(performance.now()-start),status:response.status};
-  if(!response.ok || data.mode!=="mock")throw new Error("STRIDE "+path+" · HTTP "+metric.status+" · "+metric.ms+" ms");
+  if(!response.ok || data.mode!=="mock")throw new Error("The store "+path+" · HTTP "+metric.status+" · "+metric.ms+" ms");
   return {metric,data};
 }
 export async function session(purpose:"connect"|"payment",items?:Pair[],funded?:boolean){

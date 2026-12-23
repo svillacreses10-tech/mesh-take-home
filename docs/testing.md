@@ -8,12 +8,12 @@ Run the [storefront](https://mesh-take-home.vercel.app/) or use the [local setup
 
 | Scenario | Action | Expected result | Volume added |
 | --- | --- | --- | --- |
-| One pair | Choose Funded, then confirm | Pending for ten seconds, then Confirmed | $50 |
-| Low balance | Choose Low balance with one pair | Only 20 USDC in the portfolio. Shortfall of 30 USDC. Blocked before submission. | $0 |
+| The Hopper | Choose Funded, then confirm | Pending for ten seconds, then Confirmed | $50 |
+| Low balance | Choose Low balance with The Hopper | Only 20 USDC in the portfolio. Shortfall of 30 USDC. Blocked before submission. | $0 |
 | Declined withdrawal | Choose Funded and select Simulate a failed transfer before confirming | Pending, then Failed. Transfer update shows an acknowledged notification and a declined payment. | $0 |
-| Mixed order | Add one Cobalt pair and two Coral pairs, then pay with Funded | Merchant shows one transaction with two item lines and three pairs | $150 |
-| Exact balance | Choose Funded with five pairs | 250 USDC covers the order with zero remaining | $250 on confirmation |
-| Above balance | Choose Funded with six pairs | 300 USDC required. Shortfall of 50 USDC. | $0 |
+| Mixed order | Add one of each model, then pay with Funded | Merchant shows one transaction with three item lines and three pairs | $225 |
+| Exact balance | Choose Funded with five pairs of The Hopper | 250 USDC covers the order with zero remaining | $250 on confirmation |
+| Above balance | Choose Funded with six pairs of The Hopper | 300 USDC required. Shortfall of 50 USDC. | $0 |
 
 **Quantity limit.** Add nine of one size and color, then add one more of the same variant. The bag should show one line with ten pairs. The plus button stops at ten and the product action changes to View bag. A different size or color has its own limit. This limit is separate from the account balance check.
 

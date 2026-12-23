@@ -2,7 +2,7 @@ import {useState} from "react";
 import type {trace} from "@/lib/activity";
 type Trace = ReturnType<typeof trace>;
 type Step = Trace["events"][number];
-const actors=["Shopper","STRIDE frontend","STRIDE backend","Mesh","Coinbase"];
+const actors=["Shopper","Store frontend","Store backend","Mesh","Coinbase"];
 type Arrow=[number,number,string,("reply"|"notice")?];
 export function marker(event:Step){
   if(event.result==="Pending"||event.result==="Unknown")return ["wait","…",event.result];

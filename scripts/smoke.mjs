@@ -16,7 +16,7 @@ try {
     if(await fetch(base+"/api/health").then(r=>r.ok).catch(()=>false))break;
     await delay(300);
   }
-  for(const [path,marker] of Object.entries({"/":"Aero Runner 01","/merchant":"Payment activity","/developer":"Developer console","/api/health":'"environment":"sandbox"'})){
+  for(const [path,marker] of Object.entries({"/":"The Hopper","/merchant":"Payment activity","/developer":"Developer console","/api/health":'"environment":"sandbox"'})){
     const r=await fetch(base+path);
     assert.equal(r.status,200);
     const body=await r.text();

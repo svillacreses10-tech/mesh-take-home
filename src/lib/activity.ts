@@ -1,4 +1,4 @@
-import {colors,type Pair,type Decision} from "./bag.ts";
+import {productOf,type Pair,type Decision} from "./bag.ts";
 import {linkBody} from "./link.ts";
 export type Metric={ms:number;status:number};
 export type Position={symbol:string;amount:number;marketValue:number};
@@ -41,7 +41,7 @@ export function historyRows(): Entry[] {
 }
 export function logAttempt(items:Pair[],result:Result,evidence:Evidence) {
   const entry:Entry = {
-    items, size:items[0].size,color:items[0].color, evidence, variant:colors[items[0].color], cents:evidence.decision!.amount*100, result, created:Date.now(),
+    items, size:items[0].size,color:items[0].color, evidence, variant:productOf(items[0]).color, cents:evidence.decision!.amount*100, result, created:Date.now(),
     id:(result==="Blocked"?"CHK-":"STR-")+crypto.randomUUID().slice(0,8).toUpperCase()
   };
   localStorage.setItem(key, JSON.stringify([entry,...historyRows()]));
