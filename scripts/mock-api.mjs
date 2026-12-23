@@ -17,7 +17,7 @@ for(const [account,amount] of [["demo-low",20],["demo-funded",250]]){
   const data=await post("holdings",{accessToken:account,items:[{size:7,color:1,qty:1}]},200);
   assert.equal(data.positions[0].amount,amount);
 }
-await post("webhook",{},503);
+await post("webhook",{},(await (await fetch(origin+"/api/health")).json()).webhookSecretPresent?401:503);
 console.log("All local mock route checks passed");
 const demo=(path,data)=>fetch(origin+"/api/mesh/"+path,{method:"POST",headers:{origin,"Content-Type":"application/json","X-Stride-Demo":"1"},body:JSON.stringify(data)});
 for(const [qty,eligible] of [[5,true],[6,false]]){

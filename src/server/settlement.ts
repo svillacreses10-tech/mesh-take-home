@@ -27,6 +27,7 @@ export async function verifySettlement(db: DatabaseSync, id: string, user: strin
   const order = db.prepare("SELECT * FROM attempts WHERE id=? AND shopper=?").get(id, user);
   if (!order || order.state === "Blocked") return null;
   if (order.state === "Succeeded") return "confirmed";
+  if (order.state === "Failed" && order.verification === "webhook") return "failed";
   const client = env.MESH_CLIENT_ID?.trim(), key = env.MESH_SANDBOX_API_KEY?.trim();
   if (!client || !key) throw new Error("credentials_missing");
   const url = new URL("/api/v1/transfers/managed/mesh", meshOrigin);
@@ -46,7 +47,7 @@ export async function verifySettlement(db: DatabaseSync, id: string, user: strin
 
   const state = {pending:"Pending", succeeded:"Succeeded", failed:"Failed"}[transfer.status];
   // Bind a transfer once. Concurrent lookups cannot downgrade a terminal result.
-  db.prepare(`UPDATE OR IGNORE attempts SET transfer=?, state=?
+  db.prepare(`UPDATE OR IGNORE attempts SET transfer=?, state=?, verification='history'
     WHERE id=? AND shopper=? AND (transfer IS NULL OR transfer=?)
     AND (state IN ('Created','Pending') OR (state='Failed' AND ?='Succeeded'))`)
     .run(transfer.id, state, id, user, transfer.id, state);

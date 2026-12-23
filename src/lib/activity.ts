@@ -18,7 +18,7 @@ export type Entry = {
   cents: number;
 };
 export type SandboxEntry = {
-  sandbox:true; id:string; created:number; items?:Pair[]; cents:number;
+  sandbox:true; verification?:string; id:string; created:number; items?:Pair[]; cents:number;
   result:Result | "Pending";
 };
 export type MerchantEntry=Entry | SandboxEntry;

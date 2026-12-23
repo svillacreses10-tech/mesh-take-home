@@ -15,7 +15,7 @@ const event=z.object({
   UserId:z.string().min(1),Timestamp:z.number().int().nonnegative(),
   TransferStatus:z.enum(["Pending","Succeeded","Failed"]),
   Chain:z.string(),Token:z.string(),DestinationAddress:z.string(),
-  DestinationAmount:z.number().optional(),SourceAccountProvider:z.string()
+  DestinationAmount:z.number().nullish(),SourceAccountProvider:z.string()
 });
 export function database(storage:"mock"|"sandbox"|"memory"){
   if(storage!=="memory")mkdirSync("data",{recursive:true});
@@ -29,6 +29,7 @@ export function database(storage:"mock"|"sandbox"|"memory"){
   const columns=db.prepare("PRAGMA table_info(attempts)").all().map(col=>col.name);
   if(!columns.includes("items")) db.exec("ALTER TABLE attempts ADD COLUMN items TEXT");
   if(!columns.includes("created")) db.exec("ALTER TABLE attempts ADD COLUMN created INTEGER");
+  if(!columns.includes("verification")) db.exec("ALTER TABLE attempts ADD COLUMN verification TEXT");
   return db;
 }
 export function ensureAmountColumn(db:DatabaseSync){
@@ -61,16 +62,20 @@ function apply(db:DatabaseSync,e:z.infer<typeof event>){
   const row=db.prepare("SELECT * FROM attempts WHERE id=?").get(e.TransactionId);
   if(!row || row.state==="Blocked" || row.shopper!==e.UserId || (row.transfer && row.transfer!==e.TransferId)
     || e.Token!==checkout.asset || e.Chain.toLowerCase()!==checkout.network.toLowerCase()
-    || e.SourceAccountProvider.toLowerCase()!==checkout.source.toLowerCase()
+    || !["coinbase","sandboxcoinbase"].includes(e.SourceAccountProvider.toLowerCase())
     || e.DestinationAddress.toLowerCase()!==checkout.destination.toLowerCase()
     || (e.TransferStatus==="Succeeded" && e.DestinationAmount!==Number(row.expected_cents)/100)
     || db.prepare("SELECT id FROM attempts WHERE transfer=? AND id<>?").get(e.TransferId,e.TransactionId))
     return "mismatch";
   db.prepare("INSERT INTO deliveries VALUES (?)").run(e.EventId);
+  if(row.state==="Succeeded" && e.TransferStatus==="Succeeded"){
+    db.prepare("UPDATE attempts SET verification='both' WHERE id=? AND COALESCE(verification,'history')='history'").run(e.TransactionId);
+    return "ignored";
+  }
   if(row.state==="Succeeded" || e.Timestamp<Number(row.updated)
     || (e.TransferStatus==="Pending" && row.state==="Failed")
     || (e.Timestamp===row.updated && row.state!=="Pending"))return "ignored";
-  db.prepare("UPDATE attempts SET transfer=?, state=?, updated=? WHERE id=?")
+  db.prepare("UPDATE attempts SET transfer=?, state=?, updated=?, verification='webhook' WHERE id=?")
     .run(e.TransferId,e.TransferStatus,e.Timestamp,e.TransactionId);
   return "accepted";
 }

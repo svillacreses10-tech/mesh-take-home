@@ -7,7 +7,7 @@ import { checkout } from "@/lib/checkout";
 
 import {colors,sizes,count,cost,maxPerLine,addPair,type Pair} from "@/lib/bag";
 const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
-type Step = "store"|"checkout"|"review"|"processing"|"failed"|"done";
+type Step = "store"|"checkout"|"review"|"processing"|"failed"|"done"|"sandboxDone";
 type Popup = "bag"|"connect"|"approve"|"receipt"|"guide"|"zoom";
 function Quantity({value,change,label,max=maxPerLine}:{value:number;max?:number;change:(v:number)=>void;label:string}){
   return <span className="counter"><button aria-label={"Decrease quantity "+label} disabled={value<=1} onClick={()=>change(value-1)}>−</button><b aria-live="polite">{value}</b><button aria-label={"Increase quantity "+label} disabled={value>=max} onClick={()=>change(value+1)}>+</button></span>
@@ -89,7 +89,7 @@ export default function Store(){
     ready(true)
   },[]);
   useEffect(()=>{if(loaded){
-    if(items.length && step!=="done" && (step!=="processing" || fail)) sessionStorage.setItem("stride-bag-v2",JSON.stringify(items));
+    if(items.length && step!=="done" && step!=="sandboxDone" && (step!=="processing" || fail)) sessionStorage.setItem("stride-bag-v2",JSON.stringify(items));
     else sessionStorage.removeItem("stride-bag-v2")
   }},[loaded,items,step,fail]);
   useEffect(()=>{
@@ -165,12 +165,20 @@ export default function Store(){
       </section>
     </> : items.length>0 && <div className="flow">
       <small>{sandbox ? "Mesh sandbox · Test payment" : "Simulated checkout · No real funds"}</small>
+      {step==="sandboxDone" && <>
+        <div className="tick">✓</div>
+        <h2>Sandbox payment confirmed</h2>
+        <p style={{overflowWrap:"anywhere"}}>Reference · {order}</p>
+        {summary}
+        <p>Mesh verified the transfer. No real funds moved.</p>
+        <button className="cta" onClick={()=>{put([]);setQty(1);go("store")}}>Continue shopping <span>→</span></button>
+      </>}
       {step==="checkout" && <><h2>Checkout</h2>{summary}
         {sandboxAvailable && <div className="modeChoice" role="group" aria-label="Checkout mode">
           <button disabled={busy} aria-pressed={sandbox} onClick={()=>setSandbox(true)}>Mesh sandbox</button>
           <button disabled={busy} aria-pressed={!sandbox} onClick={()=>setSandbox(false)}>Mock demo</button>
         </div>}
-        {sandbox ? <SandboxConnect items={items}/> : <><h3>Payment method</h3><div className="method"><b>◉　Pay with crypto</b><p>Coinbase · USDC on Ethereum</p></div>
+        {sandbox ? <SandboxConnect items={items} onConfirmed={reference=>{sessionStorage.removeItem("stride-bag-v2");record(reference);go("sandboxDone")}}/> : <><h3>Payment method</h3><div className="method"><b>◉　Pay with crypto</b><p>Coinbase · USDC on Ethereum</p></div>
         <button className="cta" disabled={busy} onClick={connect}>Connect with Mesh <span>↗</span></button></>}
         <button className="back" disabled={busy} onClick={()=>{go("store");open("bag")}}>Back to bag</button></>}
       {step==="review" && <><h2>Review payment</h2>{lines}

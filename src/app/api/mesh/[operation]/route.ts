@@ -40,10 +40,10 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     const current=mode(env);
     if(operation==="webhook"){
       const secret=process.env.MESH_WEBHOOK_SECRET??"";
-      if(current!=="sandbox"||!secret.trim())return reply({error:"webhook_disabled"},503);
+      if(!secret.trim())return reply({error:"webhook_disabled"},503);
       const sig=req.headers.get("x-mesh-signature-256");
       if(!validSignature(raw,sig,secret))return reply({error:"signature_invalid"},401);
-      const db=database(current);
+      const db=database("sandbox");
       try{
         const outcome=receive(db,raw,sig,secret);
         return reply({outcome},outcome==="invalid"?400:outcome==="mismatch"?409:200);
@@ -61,12 +61,17 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
       }finally{db.close()}
     }
     if(operation==="status"){
-      const input=z.object({transactionId:z.uuid()}).strict().safeParse(body);
+      const input=z.object({transactionId:z.uuid(),firstCheck:z.boolean().optional()}).strict().safeParse(body);
       if(!input.success)return reply({error:"invalid_reference"},400);
       const shopper=z.uuid().safeParse(req.headers.get("cookie")?.match(/(?:^|;\s*)stride_user=([\w-]+)/)?.[1]);
       if(!shopper.success)return reply({error:"order_not_found"},404);
       const db=database("sandbox");
       try{
+        // Give the signed callback one polling interval before querying Mesh history.
+        if(input.data.firstCheck && process.env.MESH_WEBHOOK_SECRET?.trim()){
+          const order=db.prepare("SELECT state FROM attempts WHERE id=? AND shopper=?").get(input.data.transactionId,shopper.data);
+          if(order && ["Created","Pending"].includes(String(order.state)))return reply({status:"pending"});
+        }
         const status=await verifySettlement(db,input.data.transactionId,shopper.data,process.env);
         return status ? reply({status}) : reply({error:"order_not_found"},404);
       }finally{db.close()}

@@ -1,16 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 const labels = {
   pending: ["Checking payment status…", "Waiting for Mesh to verify the sandbox transfer."],
   delayed: ["Payment pending", "Mesh hasn’t reported a final result. Check again before paying twice."],
-  confirmed: ["Sandbox payment confirmed", "Mesh verified the transfer. No real funds moved."],
   failed: ["Sandbox transfer failed", "Mesh reported that the transfer failed."],
   unverified: ["Payment unverified", "We couldn’t verify this transfer. Check again before retrying payment."],
 };
 type State = keyof typeof labels;
 
-export default function Settlement({reference}: {reference:string}) {
+export default function Settlement({reference,onConfirmed}: {reference:string; onConfirmed:(reference:string)=>void}) {
+  const confirm = useEffectEvent(onConfirmed);
   const [state, setState] = useState<State>("pending");
   const [round, setRound] = useState(0);
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function Settlement({reference}: {reference:string}) {
         const response = await fetch("/api/mesh/status", {
           method:"POST", cache:"no-store", signal:controller.signal,
           headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({transactionId:reference}),
+          body:JSON.stringify({transactionId:reference,firstCheck:attempts===0 && round===0}),
         });
         if (!response.ok) throw new Error();
         const {status} = await response.json();
@@ -30,7 +30,8 @@ export default function Settlement({reference}: {reference:string}) {
         if (status === "pending") {
           if (++attempts < 10) timer = setTimeout(check, 3000);
           else setState("delayed");
-        } else setState(status === "confirmed" || status === "failed" ? status : "unverified");
+        } else if (status === "confirmed") confirm(reference);
+        else setState(status === "failed" ? status : "unverified");
       } catch {
         if (!controller.signal.aborted) setState("unverified");
       }
@@ -40,7 +41,7 @@ export default function Settlement({reference}: {reference:string}) {
   }, [reference, round]);
 
   return <>
-    <div className={state === "confirmed" ? "method" : "method shortfall"} role="status">
+    <div className="method shortfall" role="status">
       <b>{labels[state][0]}</b>
       <div>{labels[state][1]}</div>
       <div style={{overflowWrap:"anywhere"}}>Reference · {reference}</div>

@@ -10,10 +10,11 @@ type Props = {
   items: Pair[];
   decision: Decision;
   reconnect: () => void;
+  onConfirmed: (reference:string) => void;
   children: ReactNode;
 };
 
-export default function SandboxPayment({account, items, decision, reconnect, children}: Props) {
+export default function SandboxPayment({account, items, decision, reconnect, onConfirmed, children}: Props) {
   const [state, setState] = useState<Result | "ready" | "loading" | "open" | "error" | "short">("ready");
   const [reference, setReference] = useState("");
   const cleanup = useRef<(() => void) | null>(null);
@@ -67,7 +68,7 @@ export default function SandboxPayment({account, items, decision, reconnect, chi
     }
   }
 
-  if (state === "submitted" || state === "unknown") return <Settlement reference={reference}/>;
+  if (state === "submitted" || state === "unknown") return <Settlement reference={reference} onConfirmed={onConfirmed}/>;
   if (state === "loading" || state === "open") return <p role="status">
     {state === "loading" ? "Rechecking your balance…" : "Select Coinbase if prompted, then review the test payment and fees in Mesh Link."}
   </p>;

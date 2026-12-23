@@ -32,7 +32,8 @@ function Details({entry,now}:{entry:MerchantEntry;now:number}){
     <div className="line">Asset / Network <b>USDC / Ethereum</b></div>
     {sandbox ? <div className="method">
       <b>{blocked?"Balance check":"Settlement status"}</b>
-      <div>{{Blocked:"Insufficient USDC. No transfer was submitted.",Pending:"Mesh reports a pending transfer. Hold the order.",Failed:"Mesh reported a failed transfer. No volume added.",Confirmed:"Verified against Mesh transfer history. No real funds moved."}[state]}</div>
+      {entry.verification && <div>Source · {entry.verification}</div>}
+      <div>{{Blocked:"Insufficient USDC. No transfer was submitted.",Pending:"Mesh reports a pending transfer. Hold the order.",Failed:"Mesh reported a failed transfer. No volume added.",Confirmed:"Mesh verified the payment. No real funds moved."}[state]}</div>
     </div> : <>
     <h3>Event timeline</h3>
     {events.map((text,i)=><div className="event" key={text}>{text}<span>{time(entry.created+(i===3?delay:0))}</span></div>)}

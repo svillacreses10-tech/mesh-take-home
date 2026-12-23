@@ -46,7 +46,7 @@ function Balance({ positions, decision }: Portfolio) {
   </>;
 }
 
-export default function SandboxConnect({items}: {items: Pair[]}) {
+export default function SandboxConnect({items,onConfirmed}: {items: Pair[]; onConfirmed:(reference:string)=>void}) {
   const integration = useRef<IntegrationAccessToken | undefined>(undefined);
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
   const [state, setState] = useState<Outcome | "idle" | "opening" | "waiting" | "checking" | "unavailable">("idle");
@@ -123,7 +123,7 @@ export default function SandboxConnect({items}: {items: Pair[]}) {
   }
 
   if (portfolio) return <SandboxPayment items={items} decision={portfolio.decision}
-    account={integration} reconnect={connect}><Balance {...portfolio}/></SandboxPayment>;
+    account={integration} reconnect={connect} onConfirmed={onConfirmed}><Balance {...portfolio}/></SandboxPayment>;
   const busy = state === "checking" || state === "opening" || state === "waiting";
   return <>
     <div className={state === "unavailable" || state === "error" ? "method shortfall" : "method"}>
