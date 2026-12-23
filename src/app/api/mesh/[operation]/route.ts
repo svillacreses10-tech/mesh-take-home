@@ -1,3 +1,4 @@
+import {recordObservation,notificationRows} from "@/server/observations";
 import {merchantRows, refreshTransfers} from "@/server/merchant";
 import type {Pair} from "@/lib/bag";
 import {verifySettlement} from "@/server/settlement";
@@ -15,7 +16,7 @@ function reply(body:unknown,status=200){
 }
 export async function POST(req:Request,{params}:{params:Promise<{operation:string}>}){
   const {operation}=await params;
-  if(!["check","link","holdings","webhook","status","merchant"].includes(operation))return reply({error:"unknown_route"},404);
+  if(!["check","link","holdings","webhook","status","merchant","observe","console"].includes(operation))return reply({error:"unknown_route"},404);
   const url=new URL(req.url);
   const local=["localhost","127.0.0.1"].includes(url.hostname)&&
     /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.get("host")??"");
@@ -51,6 +52,18 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
     }
     let body:unknown;
     try{body=JSON.parse(raw.toString("utf8"))}catch{return reply({error:"invalid_json"},400)}
+    const visitor=req.headers.get("cookie")?.match(/(?:^|;\s*)stride_user=([\w-]+)/)?.[1]??"";
+    if(operation==="observe" || operation==="console"){
+      const db=database("sandbox");
+      try{
+        if(operation==="observe"){
+          const saved=recordObservation(db,body,visitor);
+          return reply({saved},saved?200:400);
+        }
+        const observations=db.prepare("SELECT data FROM observations").all().map(r=>JSON.parse(String(r.data)));
+        return reply({rows:merchantRows(db),observations,notifications:notificationRows(db)});
+      }finally{db.close()}
+    }
     if(operation==="merchant"){
       const input=z.object({refresh:z.boolean()}).strict().safeParse(body);
       if(!input.success)return reply({error:"invalid_request"},400);
@@ -84,6 +97,7 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
       && z.object({purpose:z.literal("payment")}).safeParse(body).success;
     const selected = sandboxConnect || sandboxHoldings || sandboxPayment ? "sandbox" : current;
     const api=client(selected === "sandbox" ? {...process.env,MESH_MODE:"sandbox"} : env);
+    let blockedId:string|undefined;
     let cents:number|undefined;
     let items:Pair[]|undefined;
     if(operation==="holdings" || (!sandboxConnect && !connect.safeParse(body).success)){
@@ -93,9 +107,10 @@ export async function POST(req:Request,{params}:{params:Promise<{operation:strin
       items=cart.items;
       if(selected==="sandbox" && !decision.eligible){
         const db=database("sandbox");
-        try{register(db,"CHK-"+randomUUID(),"",cart.cents,items,true)}finally{db.close()}
+        blockedId="CHK-"+randomUUID();
+        try{register(db,blockedId,visitor,cart.cents,items,true)}finally{db.close()}
       }
-      if(operation==="holdings")return reply({mode:selected,positions,decision});
+      if(operation==="holdings")return reply({mode:selected,positions,decision,blockedId});
       if(!decision.eligible)return reply({error:"insufficient_usdc"},409);
       cents=cart.cents;
     }

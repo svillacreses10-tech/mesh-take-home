@@ -24,7 +24,9 @@ export function database(storage:"mock"|"sandbox"|"memory"){
     CREATE TABLE IF NOT EXISTS attempts(
       id TEXT PRIMARY KEY, shopper TEXT NOT NULL, transfer TEXT UNIQUE, expected_cents INTEGER NOT NULL,
       state TEXT NOT NULL DEFAULT 'Created', updated INTEGER NOT NULL DEFAULT -1);
-    CREATE TABLE IF NOT EXISTS deliveries(id TEXT PRIMARY KEY);`);
+    CREATE TABLE IF NOT EXISTS deliveries(id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS notifications(event TEXT PRIMARY KEY,reference TEXT,status TEXT,stamp INTEGER);
+    CREATE TABLE IF NOT EXISTS observations(id TEXT PRIMARY KEY,data TEXT);`);
   ensureAmountColumn(db);
   const columns=db.prepare("PRAGMA table_info(attempts)").all().map(col=>col.name);
   if(!columns.includes("items")) db.exec("ALTER TABLE attempts ADD COLUMN items TEXT");
@@ -68,6 +70,7 @@ function apply(db:DatabaseSync,e:z.infer<typeof event>){
     || db.prepare("SELECT id FROM attempts WHERE transfer=? AND id<>?").get(e.TransferId,e.TransactionId))
     return "mismatch";
   db.prepare("INSERT INTO deliveries VALUES (?)").run(e.EventId);
+  db.prepare("INSERT OR IGNORE INTO notifications VALUES(?,?,?,?)").run(e.EventId,e.TransactionId,e.TransferStatus,e.Timestamp);
   if(row.state==="Succeeded" && e.TransferStatus==="Succeeded"){
     db.prepare("UPDATE attempts SET verification='both' WHERE id=? AND COALESCE(verification,'history')='history'").run(e.TransactionId);
     return "ignored";

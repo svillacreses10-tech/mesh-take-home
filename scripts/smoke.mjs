@@ -16,11 +16,12 @@ try {
     if(await fetch(base+"/api/health").then(r=>r.ok).catch(()=>false))break;
     await delay(300);
   }
-  for(const [path,marker] of Object.entries({"/":"Aero Runner 01","/merchant":"Payment activity","/developer":"Sandbox readiness","/api/health":'"environment":"sandbox"'})){
+  for(const [path,marker] of Object.entries({"/":"Aero Runner 01","/merchant":"Payment activity","/developer":"Developer console","/api/health":'"environment":"sandbox"'})){
     const r=await fetch(base+path);
     assert.equal(r.status,200);
     const body=await r.text();
     assert.ok(body.includes(marker),path);
+    if(path==="/developer") assert.doesNotMatch(body,/Sandbox readiness|Webhook receiver settings|Backend validation · Local mock|127\.0\.0\.1:3101/);
     assert.doesNotMatch(body,/credentialsPresent|webhookSecretPresent|API credentials/);
     if(path==="/api/health") assert.deepEqual(JSON.parse(body),{environment:"sandbox",status:"ok"});
     console.log("PASS",path);
@@ -44,7 +45,7 @@ try {
     assert.equal((await fetch(endpoint,options)).status,403);
   }
   console.log("PASS hosted mock checkout");
-  for(const path of ["check","merchant","status","webhook"]){
+  for(const path of ["check","merchant","status","webhook","observe","console"]){
     const gated=await fetch(base+"/api/mesh/"+path,{method:"POST"});
     assert.equal(gated.status,404);
   }

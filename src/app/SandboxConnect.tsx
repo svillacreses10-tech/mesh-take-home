@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { IntegrationAccessToken } from "@meshconnect/web-link-sdk";
+import {observe,sdkNames,type Metrics} from "@/lib/observations";
 import SandboxPayment from "./SandboxPayment";
 import type { Decision, Pair } from "@/lib/bag";
 import { connectionCallbacks, type Account, type Outcome } from "@/lib/coinbase";
@@ -47,6 +48,7 @@ function Balance({ positions, decision }: Portfolio) {
 }
 
 export default function SandboxConnect({items,onConfirmed}: {items: Pair[]; onConfirmed:(reference:string)=>void}) {
+  const metrics=useRef<Metrics>({connect:0,holdings:0,available:0,assets:0});
   const integration = useRef<IntegrationAccessToken | undefined>(undefined);
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
   const [state, setState] = useState<Outcome | "idle" | "opening" | "waiting" | "checking" | "unavailable">("idle");
@@ -58,6 +60,7 @@ export default function SandboxConnect({items,onConfirmed}: {items: Pair[]; onCo
     cleanup.current = () => { controller.abort(); cleanup.current = null; };
     setState("checking");
     try {
+      const started=performance.now();
       const response = await fetch("/api/mesh/holdings", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Stride-Sandbox": "1" },
@@ -69,6 +72,9 @@ export default function SandboxConnect({items,onConfirmed}: {items: Pair[]; onCo
       const data = await response.json();
       if (controller.signal.aborted) return;
       if (data.mode !== "sandbox" || !Array.isArray(data.positions) || !data.decision) throw new Error();
+      metrics.current={sdk:metrics.current.sdk,connect:metrics.current.connect,holdings:Math.round(performance.now()-started),
+        available:data.decision.available,assets:data.positions.length};
+      if(data.blockedId)observe(data.blockedId,metrics.current);
       setPortfolio({positions: data.positions, decision: data.decision});
       setState("connected");
     } catch {
@@ -81,6 +87,7 @@ export default function SandboxConnect({items,onConfirmed}: {items: Pair[]; onCo
   async function connect() {
     if (cleanup.current) return;
     integration.current = undefined;
+    metrics.current.sdk=[];
     setPortfolio(null);
     setState("opening");
     const controller = new AbortController();
@@ -98,20 +105,20 @@ export default function SandboxConnect({items,onConfirmed}: {items: Pair[]; onCo
       close?.();
     };
     try {
-      const [{ createLink }, response] = await Promise.all([
-        import("@meshconnect/web-link-sdk"),
-        fetch("/api/mesh/link", {
+      const {createLink}=await import("@meshconnect/web-link-sdk");
+      const started=performance.now();
+      const response=await fetch("/api/mesh/link", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ purpose: "connect", mode: "sandbox" }),
           signal: controller.signal,
-        }),
-      ]);
+        });
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (controller.signal.aborted) return;
       if (data.mode !== "sandbox" || !data.linkToken) throw new Error();
-      const link = createLink(session.options);
+      metrics.current.connect=Math.round(performance.now()-started);
+      const link = createLink({...session.options,onEvent:({type})=>{if(sdkNames.some(n=>n===type) && (metrics.current.sdk?.length??0)<32)metrics.current.sdk?.push(type)}});
       close = () => link.closeLink();
       setState("waiting");
       link.openLink(data.linkToken);
@@ -122,7 +129,7 @@ export default function SandboxConnect({items,onConfirmed}: {items: Pair[]; onCo
     }
   }
 
-  if (portfolio) return <SandboxPayment items={items} decision={portfolio.decision}
+  if (portfolio) return <SandboxPayment metrics={metrics.current} items={items} decision={portfolio.decision}
     account={integration} reconnect={connect} onConfirmed={onConfirmed}><Balance {...portfolio}/></SandboxPayment>;
   const busy = state === "checking" || state === "opening" || state === "waiting";
   return <>

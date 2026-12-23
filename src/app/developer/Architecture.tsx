@@ -5,6 +5,7 @@ type Step = Trace["events"][number];
 const actors=["Shopper","STRIDE frontend","STRIDE backend","Mesh","Coinbase"];
 type Arrow=[number,number,string,("reply"|"notice")?];
 export function marker(event:Step){
+  if(event.result==="Pending"||event.result==="Unknown")return ["wait","…",event.result];
   if(event.input.TransferStatus==="Failed")return ["bad","×","Transfer declined"];
   if(event.result==="Failed")return ["warn","!","Order held"];
   if(event.result==="Blocked")return ["warn","!","Blocked"];
@@ -15,7 +16,7 @@ export function Mark({event}:{event:Step}){
   const [tone,icon,text]=marker(event);
   return <span className={"mark "+tone} aria-label={text} title={text}>{icon}</span>;
 }
-export function Architecture({events,state,active,choose}:Pick<Trace,"events"|"state">&{active:number;choose:(i:number)=>void}){
+export function Architecture({events,state,active,choose,sandbox}:Pick<Trace,"events"|"state">&{sandbox?:boolean;active:number;choose:(i:number)=>void}){
   const failed=state==="Failed",blocked=state==="Blocked";
   const [all,expand]=useState(false);
   const lines:Arrow[][]=[
@@ -32,6 +33,17 @@ export function Architecture({events,state,active,choose}:Pick<Trace,"events"|"s
     lines[3]=[[2,2,blocked?"Insufficient funds":"Balance validated"],[2,1,"Return eligibility","reply"]];
   }
   if(events.some(e=>e.label==="Payment session"))lines.splice(4,0,[[1,2,"Prepare payment"],[2,3,"Request payment Link"],[3,2,"Link token","reply"],[2,1,"Ready for approval","reply"]]);
+  const recorded=events.map((event):Arrow[]=>{
+    if(event.kind==="Webhook")return [[3,2,event.result+" update","notice"],[2,3,"Acknowledge","reply"]];
+    if(event.label==="Transfer history")return [[2,3,"Check transfer"],[3,2,event.result,"reply"]];
+    if(event.label==="Link session")return lines[0];
+    if(event.label==="Account connected")return lines[1];
+    if(event.label==="Holdings retrieved")return lines[2];
+    if(event.label==="Balance check")return lines[3];
+    if(event.label==="Payment session")return lines[4];
+    if(event.kind==="SDK")return [[3,1,event.result,"notice"]];
+    return [[2,2,"Record "+event.result.toLowerCase()]];
+  });
   return <section className="diagram">
     <div className="controls"><b>Step {active+1} of {events.length}</b>
       <button disabled={!active} onClick={()=>choose(active-1)}>← Back</button>
@@ -41,10 +53,10 @@ export function Architecture({events,state,active,choose}:Pick<Trace,"events"|"s
       <button aria-pressed={all} onClick={()=>expand(!all)}>{all?"Focus step":"Label all arrows"}</button>
     </div>
     <div className="actors">{actors.map(a=><b key={a}>{a}</b>)}</div>
-    {events.map((event,i)=><button key={event.label} aria-controls="event-details" className={"sequence"+(all||active===i?" labeled":"")} aria-pressed={active===i} onClick={()=>choose(i)}>
+    {events.map((event,i)=><button key={event.label+i} aria-controls="event-details" className={"sequence"+(all||active===i?" labeled":"")} aria-pressed={active===i} onClick={()=>choose(i)}>
       <span className="seqTitle"><Mark event={event}/>{i+1}. {event.label}</span>
       <span className="lanes">
-        {lines[i].map(([a,b,label,kind],j)=>{
+        {(sandbox?recorded:lines)[i].map(([a,b,label,kind],j)=>{
           const tone=event.kind==="Webhook"&&j===2?"good":marker(event)[0];
           return <span className={"message "+tone+" "+(kind||"action")} key={label}
             aria-label={actors[a]+" to "+actors[b]+", "+label}>

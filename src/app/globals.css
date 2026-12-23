@@ -9,6 +9,7 @@ header{background:#10110f;color:white;padding:19px 5vw;position:relative}
 nav{position:absolute;left:50%;transform:translateX(-50%);gap:36px;font-weight:600;font-size:14px}
 nav a:hover,body:has(.product,.flow) nav a:first-child{color:var(--lime)}
 small,.tag,.pager,footer{font:700 12px/1.4 "Courier New",monospace;letter-spacing:.08em;text-transform:uppercase}
+#console-environment:empty{display:none}
 .tag{color:var(--lime);border:1px solid #596043;border-radius:24px;padding:6px 13px}
 main,footer{width:90%;max-width:1440px;margin:auto}
 footer{border-top:1px solid var(--line);margin-top:48px;padding:24px 0;color:#62655d}
@@ -137,8 +138,13 @@ h1{font-size:9vw}.item{gap:9px;font-size:14px}.item img{width:56px;height:56px}
 .orderLine .item{margin:0;padding:0;border:0}
 .editLine{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
 .editLine .link{font-size:13px}
-.sandboxTag, body:has(.modeChoice button:first-child[aria-pressed=true]) .demoTag { display:none }
-body:has(.modeChoice button:first-child[aria-pressed=true]) .sandboxTag { display:inline }
-.modeChoice { display:flex; gap:4px; padding:4px; margin:20px 0; border-radius:14px; background:#efefeb }
-.modeChoice button { flex:1; padding:12px 4px; border-radius:10px; font-weight:650; font-size:14px }
-.modeChoice button[aria-pressed=true] { background:#121410; color:#c0fb33 }
+.copyRef{font-size:13px;border:1px solid #8c9184;border-radius:8px;padding:6px 10px;font-weight:600;color:inherit}
+.copyRef:hover{border-color:currentColor}
+header:has(#console-environment:not(:empty))>.tag{display:none}
+.tag.environmentPicker{display:flex;position:relative;padding:0;align-items:center;color-scheme:dark}
+.environmentPicker span{position:absolute;left:12px;pointer-events:none}
+.environmentPicker select{appearance:none;background:transparent;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:uppercase;cursor:pointer;padding:8px 28px;border-radius:24px}
+.environmentPicker option{background:#171a15;color:white}
+.environmentPicker::after{content:"";position:absolute;right:13px;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+.environmentPicker:hover,.environmentPicker:focus-within{border-color:var(--lime);background:#262e1b}
+.environmentPicker select:disabled{cursor:default;opacity:1}

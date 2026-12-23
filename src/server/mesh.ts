@@ -37,7 +37,9 @@ export function client(env:Env,send:typeof fetch=fetch) {
   }
   return {
     async link(userId:string,transactionId?:string,amount?:number){
-      const body=linkBody(userId,transactionId,mock?undefined:provider,amount);
+      // Mesh sandbox catalog: preselect sandboxCoinbase only for the payment Link.
+      const paymentProvider=transactionId?"721a5035-029f-4e05-bf3c-009da2fe381b":undefined;
+      const body=linkBody(userId,transactionId,mock?undefined:provider||paymentProvider,amount);
       const raw=mock?{status:"ok",content:{linkToken:"demo-"+randomUUID()}}:
         await post("/api/v1/linktoken",body);
       return linkResponse.parse(raw).content.linkToken;

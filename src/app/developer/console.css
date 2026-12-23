@@ -3,6 +3,23 @@ body:has(.devPage) header{border-bottom:1px solid #363931}
 body:has(.devPage) nav a:last-child,.devPage .eyebrow{color:var(--lime)}
 body:has(.devPage) footer{border-color:#383b34;color:#acb0a5}
 .devPage{padding-top:34px;--edge:#363a34;--dim:#b8bdb4}
+.console .dmeta strong,.console .route code,.devPage .row code{overflow-wrap:anywhere;min-width:0}
+.console .copyRef{color:var(--lime)}
+.receiverInfo{display:flex;gap:14px 44px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid var(--edge)}
+.receiverInfo div{min-width:0;display:grid;gap:5px}
+.receiverInfo span{color:var(--dim);font-size:13px}
+.receiverInfo code{overflow-wrap:anywhere}
+.console .deliveries h3{padding:0;border:0;margin:18px 0 4px;font-size:16px}
+.deliveries p{margin:0 0 14px}
+.deliveryRow,.deliveryHead{width:100%;display:grid;grid-template-columns:1fr auto;gap:14px;text-align:left;align-items:center;padding:14px 0;border-top:1px solid var(--edge);font-size:14px}
+.deliveryHead,.deliveryRow small{color:var(--dim);font-size:12px}
+.deliveryRow small{margin-right:12px}
+.deliveryHead span:last-child{text-align:right}
+.deliveryRow strong,.deliveryRow:hover strong{color:var(--lime)}
+.deliveryRow strong.waiting{color:#ffcf77}
+.deliveryRow strong.declined{color:#ff9889}
+.deliveryRow span{color:var(--dim);text-align:right}
+@media(max-width:800px){.deliveryHead{display:none}.deliveryRow{grid-template-columns:1fr;gap:6px}.deliveryRow span{text-align:left}.devPage .row{flex-wrap:wrap}}
 .devPage h1{font-size:clamp(27px,4vw,52px)}
 .devTop,.dmeta,.stream button,.inspect h3,.route{display:flex;align-items:center;gap:12px}
 .devTop,.inspect h3,.route{justify-content:space-between}

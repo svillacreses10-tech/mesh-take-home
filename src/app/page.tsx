@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import {EnvironmentPicker,useEnvironment} from "./Environment";
 import SandboxConnect from "./SandboxConnect";
 import {portfolio,session} from "@/lib/demo";
 import { delay, logAttempt,type Evidence,type Metric } from "@/lib/activity";
@@ -30,18 +31,7 @@ function Modal({kind,close,children}:{kind:Popup;close:()=>void;children:React.R
   </dialog>
 }
 export default function Store(){
-  const [sandboxAvailable, setSandboxAvailable] = useState(false);
-  const [sandbox, setSandbox] = useState(false);
-  useEffect(() => {
-    if (process.env.NODE_ENV !== "development") return;
-    const controller = new AbortController();
-    fetch("/api/health", {signal:controller.signal})
-      .then(res => res.json())
-      .then(data => {
-        if (data.credentialsPresent && !controller.signal.aborted) setSandboxAvailable(true);
-      }).catch(() => {});
-    return () => controller.abort();
-  }, []);
+  const {sandbox}=useEnvironment();
   const [step,setStep]=useState<Step>("store");
   const [popup,open]=useState<Popup|null>(null);
   const [size,choose]=useState(8);
@@ -127,6 +117,7 @@ export default function Store(){
   const transfer=<><Line label="From" value="Coinbase"/><Line label="Network" value="Ethereum"/><Line label="Destination" value="0x0Ff0…F0f0"/><Line label="Demo fee" value="$0.00"/><Line label="Total" value={total+" USDC"}/></>;
   const summary=<>{lines}<Line label="Subtotal" value={price}/><Line label="Standard shipping" value="Free"/><div className="total"><Line label="Total" value={price}/></div></>;
   return <>
+    <EnvironmentPicker disabled={busy||step!=="store"} onSwitch={()=>warn("")}/>
     {step==="store" ? <>
       <div className="trail"><span>Store　 /　 Running　 /　 <b>Aero Runner 01</b></span>
         <button onClick={()=>open("bag")} className="bagBtn"><svg width="19" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 7h16l1 15H3zM8 9V5a4 4 0 0 1 8 0v4"/></svg>Bag ({count(items)})</button></div>
@@ -174,10 +165,6 @@ export default function Store(){
         <button className="cta" onClick={()=>{put([]);setQty(1);go("store")}}>Continue shopping <span>→</span></button>
       </>}
       {step==="checkout" && <><h2>Checkout</h2>{summary}
-        {sandboxAvailable && <div className="modeChoice" role="group" aria-label="Checkout mode">
-          <button disabled={busy} aria-pressed={sandbox} onClick={()=>setSandbox(true)}>Mesh sandbox</button>
-          <button disabled={busy} aria-pressed={!sandbox} onClick={()=>setSandbox(false)}>Mock demo</button>
-        </div>}
         {sandbox ? <SandboxConnect items={items} onConfirmed={reference=>{sessionStorage.removeItem("stride-bag-v2");record(reference);go("sandboxDone")}}/> : <><h3>Payment method</h3><div className="method"><b>◉　Pay with crypto</b><p>Coinbase · USDC on Ethereum</p></div>
         <button className="cta" disabled={busy} onClick={connect}>Connect with Mesh <span>↗</span></button></>}
         <button className="back" disabled={busy} onClick={()=>{go("store");open("bag")}}>Back to bag</button></>}

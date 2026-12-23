@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { IntegrationAccessToken } from "@meshconnect/web-link-sdk";
 import type { Decision, Pair } from "@/lib/bag";
+import {observe,sdkNames,type Metrics} from "@/lib/observations";
 import Settlement from "./Settlement";
 import { paymentCallbacks, type Result } from "@/lib/submission";
 
 type Props = {
+  metrics:Metrics;
   account: RefObject<IntegrationAccessToken | undefined>;
   items: Pair[];
   decision: Decision;
@@ -14,7 +16,7 @@ type Props = {
   children: ReactNode;
 };
 
-export default function SandboxPayment({account, items, decision, reconnect, onConfirmed, children}: Props) {
+export default function SandboxPayment({metrics,account, items, decision, reconnect, onConfirmed, children}: Props) {
   const [state, setState] = useState<Result | "ready" | "loading" | "open" | "error" | "short">("ready");
   const [reference, setReference] = useState("");
   const cleanup = useRef<(() => void) | null>(null);
@@ -34,6 +36,7 @@ export default function SandboxPayment({account, items, decision, reconnect, onC
     setReference("");
     try {
       const {createLink} = await import("@meshconnect/web-link-sdk");
+      const started=performance.now();
       const response = await fetch("/api/mesh/link", {
         method: "POST",
         headers: {"Content-Type":"application/json", "X-Stride-Sandbox":"1"},
@@ -51,13 +54,15 @@ export default function SandboxPayment({account, items, decision, reconnect, onC
         setState(data.error === "insufficient_usdc" ? "short" : "error");
         return;
       }
+      const measured={...metrics,sdk:[...(metrics.sdk??[])],payment:Math.round(performance.now()-started)};
       setReference(data.transactionId);
       const session = paymentCallbacks(data.transactionId, decision.amount, result => {
+        observe(data.transactionId,measured,result);
         if (result !== "closed") account.current = undefined;
         cleanup.current?.();
         setState(result);
       });
-      const link = createLink({...session.options, accessTokens:[token]});
+      const link = createLink({...session.options, accessTokens:[token],onEvent:({type})=>{if(sdkNames.some(n=>n===type)&&measured.sdk.length<32)measured.sdk.push(type)}});
       dispose = () => { session.dispose(); link.closeLink(); };
       setState("open");
       link.openLink(data.linkToken);
@@ -70,7 +75,7 @@ export default function SandboxPayment({account, items, decision, reconnect, onC
 
   if (state === "submitted" || state === "unknown") return <Settlement reference={reference} onConfirmed={onConfirmed}/>;
   if (state === "loading" || state === "open") return <p role="status">
-    {state === "loading" ? "Rechecking your balance…" : "Select Coinbase if prompted, then review the test payment and fees in Mesh Link."}
+    {state === "loading" ? "Rechecking your balance…" : "Review the test payment and fees in Mesh Link."}
   </p>;
   return <>
     {state === "short" ? <p role="alert">Your balance changed. Reconnect to check available USDC.</p> : children}
