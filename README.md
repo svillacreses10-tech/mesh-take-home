@@ -2,7 +2,7 @@
 
 [Mesh Sandbox setup](docs/integration.md#run-the-sandbox) · [Mock Demo storefront](https://mesh-take-home.vercel.app/) · [Merchant dashboard](https://mesh-take-home.vercel.app/merchant) · [Developer console](https://mesh-take-home.vercel.app/developer)
 
-That’s All Kicks! is a fictional sneaker store I built to show how a merchant can accept cryptocurrency payments using Mesh’s APIs, Web SDK and webhooks.
+That’s All Kicks! is a fictional sneaker store built to show how a merchant can accept cryptocurrency payments using Mesh’s APIs, Web SDK and webhooks.
 
 Follow a $50 purchase from Coinbase account connection through payment verification from three perspectives.
 
@@ -12,7 +12,7 @@ Follow a $50 purchase from Coinbase account connection through payment verificat
 
 ## Environments
 
-While I waited for Mesh Sandbox access, I built the checkout with mock accounts to test pricing, balance checks and payment outcomes. Once I had access, I connected the same storefront to Mesh Link and the sandbox APIs. I kept Mock Demo so reviewers can try the app without credentials and reproduce a declined transfer on demand.
+While waiting for Mesh Sandbox access, the checkout experience was built with mock accounts to test pricing, balance checks and payment outcomes. Once access was granted, the same storefront was connected to Mesh Link and the sandbox APIs. I kept Mock Demo so reviewers can try the app without credentials and reproduce a declined transfer on demand.
 
 | Environment | What you can try | What you need |
 | --- | --- | --- |
