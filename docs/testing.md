@@ -4,7 +4,7 @@
 
 ## Quick demo checks
 
-Run the [storefront](https://mesh-take-home.vercel.app/) or use the [local setup](../README.md#run-locally). Select **Mock demo** before adding items if the local sandbox is available. Check the current confirmed volume before testing. The amounts below are changes to that total.
+Run the [storefront](https://mesh-take-home.vercel.app/) or use the [local setup](../README.md#run-locally). Select **Mock Demo** before adding items if the local sandbox is available. Check the current confirmed volume before testing. The amounts below are changes to that total.
 
 | Scenario | Action | Expected result | Volume added |
 | --- | --- | --- | --- |
@@ -44,9 +44,9 @@ For [local HTTP checks](../scripts/mock-api.mjs), run `pnpm dev` on port 3000 in
 
 ## What the six backend checks prove
 
-In local development, choose **Developer → Mock demo → Backend validation · Local mock → Run mock backend check**. The [rehearsal](../src/server/rehearse.ts) verifies separate tokens, two balances, the $50 payment configuration, rejection of a modified notification, matching a signed notification and ignoring a duplicate delivery. It uses an in-memory database and generated test credentials. It leaves merchant totals unchanged.
+In local development, choose **Developer → Mock Demo → Backend validation · Local mock → Run mock backend check**. The [rehearsal](../src/server/rehearse.ts) verifies separate tokens, two balances, the $50 payment configuration, rejection of a modified notification, matching a signed notification and ignoring a duplicate delivery. It uses an in-memory database and generated test credentials. It leaves merchant totals unchanged.
 
-In **Mesh sandbox**, select an order and expand **Sandbox webhooks** to inspect its signed updates. Older timelines may omit event numbers. Blocked checkouts stop before submission. A transfer verified by polling can have no final webhook. In Merchant, use **Refresh payment status** to recheck open sessions and verify the timestamp changes.
+In **Mesh Sandbox**, select an order and expand **Sandbox webhooks** to inspect its signed updates. Older timelines may omit event numbers. Blocked checkouts stop before submission. A transfer verified by polling can have no final webhook. In Merchant, use **Refresh payment status** to recheck open sessions and verify the timestamp changes.
 
 [Mesh sandbox testing](https://docs.meshconnect.com/resources/sandbox-testnets) allows a final status without a pending notification. The documented Coinbase accounts include an empty portfolio but no guaranteed post-submission decline. Use the mock transfer failure for a repeatable demo. Local tests cover signed failures and zero confirmed volume. A failed Coinbase sandbox transfer remains unverified. Passing mock checks does not establish connectivity. Track real sandbox evidence using the [verification record](integration.md#verification-record).
 

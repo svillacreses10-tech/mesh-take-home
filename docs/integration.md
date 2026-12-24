@@ -1,15 +1,15 @@
-# Mesh sandbox walkthrough
+# Mesh Sandbox walkthrough
 
 [Overview](../README.md) · [Architecture](architecture.md) · [Testing](testing.md)
 
 ## Run the sandbox
 
-Allow about five minutes once you have a Mesh dashboard account with sandbox access. The [public preview](https://mesh-take-home.vercel.app/) runs Mock Demo only. You can review the code and try the public flow without an account.
+Allow about five minutes once you have a Mesh dashboard account with sandbox access. The [Vercel deployment](https://mesh-take-home.vercel.app/) runs Mock Demo only. You can review the code and try the public flow without an account.
 
 1. Follow [Run locally](../README.md#run-locally) to install dependencies. If the dev server is running, stop it with Ctrl+C.
 2. In the Mesh dashboard, open **Account → API keys**. Under **Allowed Link URLs**, save `http://127.0.0.1:3000`. Use this exact origin in your browser. Allow time for the change to propagate.
 3. Copy [`.env.example`](../.env.example) to `.env.local` at the repository root if you do not already have one. Fill in `MESH_CLIENT_ID` and `MESH_SANDBOX_API_KEY` using your own client ID and sandbox API key. Leave the other defaults in place.
-4. Run `pnpm dev` and open [The Hopper](http://127.0.0.1:3000/#hopper). Confirm **Mesh sandbox** in the header before checkout. The selector appears when both credentials are present and remembers your choice in this tab.
+4. Run `pnpm dev` and open [The Hopper](http://127.0.0.1:3000/#hopper). Confirm **Mesh Sandbox** in the header before checkout. The selector appears when both credentials are present and remembers your choice in this tab.
 5. Choose one pair for **$50**. Select **Add to bag → Continue to checkout → Connect with Mesh**. Choose Coinbase, allow the sandbox pop-up and use a test account from the table below.
 6. Inspect **Crypto portfolio** and the available USDC. Select **Review 50 USDC in Mesh**. The payment session preselects sandbox Coinbase. Review the amount and any fee shown by Link before approving the test transfer.
 7. Wait for confirmation, then open [Merchant](http://127.0.0.1:3000/merchant). Find the order by reference and check its amount and settlement source. Choose **Inspect in Developer console** to follow the recorded events.
@@ -22,7 +22,7 @@ Allow about five minutes once you have a Mesh dashboard account with sandbox acc
 | `Mesh2` | Empty portfolio. The backend blocks checkout before a transfer is submitted. |
 | `Mesh` | A portfolio with several assets. Only USDC counts toward the purchase. |
 
-Use the shared **test** password `Pass123` and code `123456` when prompted for MFA. These are [Mesh’s published sandbox credentials](https://docs.meshconnect.com/resources/sandbox-testnets). Keep personal logins, API keys and webhook secrets out of the sign-in form.
+Find the shared test password and MFA code in the [Mesh sandbox documentation](https://docs.meshconnect.com/resources/sandbox-testnets). Keep personal logins, API keys and webhook secrets out of the sign-in form.
 
 ### Configuration and troubleshooting
 
@@ -51,10 +51,10 @@ The required destination is `0x0Ff0000f0A0f0000F0F000000000ffFf00f0F0f0` on Ethe
 
 ## Verification record
 
-- **Sandbox checkout** — Connected Coinbase through Mesh Link, retrieved the portfolio, submitted one Hopper for 50 USDC and confirmed the destination amount through transfer history. An empty test account also produced a blocked checkout.
-- **Signed webhooks** — Separate $100 sandbox orders received pending and successful updates through a temporary HTTPS tunnel. The local ledger matched the notifications to their orders. The public Vercel site has no sandbox receiver.
-- **Simulated decline** — Mock Demo reproduces a withdrawal limit after approval. The limit is an example chosen by the app. No deliberate Coinbase sandbox decline has been verified.
-- **Automated tests** — [Webhook tests](../tests/webhook.test.mjs) exercise modified messages, duplicate delivery and failed transfers. They use local fixtures and require no Mesh account.
+- **Sandbox checkout** - Connected Coinbase through Mesh Link, retrieved the portfolio, submitted one Hopper for 50 USDC and confirmed the destination amount through transfer history. An empty test account also produced a blocked checkout.
+- **Signed webhooks** - Separate $100 sandbox orders received pending and successful updates through a temporary HTTPS tunnel. The local ledger matched the notifications to their orders. The public Vercel site has no sandbox receiver.
+- **Simulated decline** - Mock Demo reproduces a withdrawal limit after approval. The limit is an example chosen by the app. No deliberate Coinbase sandbox decline has been verified.
+- **Automated tests** - [Webhook tests](../tests/webhook.test.mjs) exercise modified messages, duplicate delivery and failed transfers. They use local fixtures and require no Mesh account.
 
 ## Local webhook setup
 

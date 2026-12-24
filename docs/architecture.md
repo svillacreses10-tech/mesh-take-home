@@ -4,7 +4,7 @@
 
 The shopper sees a bag, the merchant sees one order and the developer sees the events for that order. One Hopper ($50), one Wile E. ($75) and one Devil ($100) produce a single **225 USDC** payment. Only a confirmed order contributes to merchant volume.
 
-## Local sandbox
+## Mesh Sandbox
 
 ```mermaid
 sequenceDiagram

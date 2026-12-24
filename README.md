@@ -1,25 +1,62 @@
 # That’s All Kicks! · Crypto checkout with Mesh
 
-[Try the storefront](https://mesh-take-home.vercel.app/) · [Merchant dashboard](https://mesh-take-home.vercel.app/merchant) · [Developer console](https://mesh-take-home.vercel.app/developer) · [Run Mesh Sandbox locally](docs/integration.md#run-the-sandbox)
+[Mesh Sandbox setup](docs/integration.md#run-the-sandbox) · [Mock Demo storefront](https://mesh-take-home.vercel.app/) · [Merchant dashboard](https://mesh-take-home.vercel.app/merchant) · [Developer console](https://mesh-take-home.vercel.app/developer)
 
-**When can a merchant count a sale?** Follow a $50 sneaker purchase from a Coinbase portfolio check to a verified USDC payment on Ethereum. The merchant sees the order and amount. A developer can open the same reference to see where the payment succeeded or stopped.
+That’s All Kicks! is a fictional sneaker store I built to show how a merchant can accept cryptocurrency payments using Mesh’s APIs, Web SDK and webhooks.
 
-| Choose a walkthrough | What runs | What you need |
+Follow a $50 purchase from Coinbase account connection through payment verification from three perspectives.
+
+- **Storefront** - Connect Coinbase, review your portfolio and pay for sneakers with USDC on Ethereum.
+- **Merchant dashboard** - Track payment activity, see how much has been confirmed and inspect individual orders.
+- **Developer console** - Trace API requests, SDK events and webhook notifications to find out why a payment succeeded or stopped.
+
+## Environments
+
+While I waited for Mesh Sandbox access, I built the checkout with mock accounts to test pricing, balance checks and payment outcomes. Once I had access, I connected the same storefront to Mesh Link and the sandbox APIs. I kept Mock Demo so reviewers can try the app without credentials and reproduce a declined transfer on demand.
+
+| Environment | What you can try | What you need |
 | --- | --- | --- |
-| **[Public demo](https://mesh-take-home.vercel.app/)** | The backend prices your bag. Coinbase, Mesh responses, approvals and transfer outcomes are simulated. | A browser |
-| **[Local sandbox](docs/integration.md#run-the-sandbox)** | Mesh Link, Coinbase test accounts, sandbox holdings and transfer verification | Node.js 24, pnpm 11.25.0 and your own Mesh sandbox credentials |
+| [Mesh Sandbox](docs/integration.md#run-the-sandbox) | Connect a Coinbase test account, retrieve holdings, authorize a transfer and verify settlement with Mesh. | A local installation and your own Mesh sandbox credentials |
+| [Mock Demo](https://mesh-take-home.vercel.app/) | Use the store’s backend with simulated accounts, Mesh responses and transfer outcomes. | A browser on Vercel, or a local installation |
 
-Neither mode moves real funds. The public deployment keeps sandbox API access and local order history private.
+Neither environment moves real funds. The public deployment runs only Mock Demo to keep sandbox API access and transaction records local.
 
-![The storefront features The Hopper for $50, Wile E. for $75 and The Devil for $100](docs/screenshots/store.png)
+![That’s All Kicks! storefront showing The Hopper, Wile E. and The Devil](docs/screenshots/store.png)
 
-## Try the public demo in two minutes
+## Exploring Mesh Sandbox
 
-1. **Store** — Choose [The Hopper](https://mesh-take-home.vercel.app/#hopper), select a size and add one pair. Continue to checkout, choose **Connect with Mesh** and select **Funded**. Expand **View portfolio** and confirm the 50 USDC demo payment.
-2. **Merchant** — Open [Payment activity](https://mesh-take-home.vercel.app/merchant) in the same browser. After ten seconds the order shows **Confirmed** and confirmed volume increases by $50. Open the order to inspect its items.
-3. **Developer** — Select **Inspect in Developer console**. Open **Balance check** to see the server’s decision, then **Architecture** to trace the same step across systems.
+[Set up Mesh Sandbox locally](docs/integration.md#run-the-sandbox) before starting. I chose three [Mesh test profiles](https://docs.meshconnect.com/resources/sandbox-testnets) to demonstrate different checkout scenarios.
 
-To reproduce a decline, repeat the funded checkout and select **Simulate a failed transfer** before approving. The simulated webhook receives HTTP 200 because the store acknowledged the notification. The transfer failed, so the order adds $0 to confirmed volume.
+| Username | Portfolio | Scenario |
+| --- | --- | --- |
+| `MeshUSDC` | USDC only | Complete the $50 purchase with sufficient USDC. |
+| `Mesh2` | Empty | See checkout stop before submission because the account has insufficient funds. |
+| `Mesh` | Multiple assets | Inspect the portfolio and see which balance the store uses for a USDC purchase. |
+
+### Complete a sandbox payment
+
+1. Choose **Mesh Sandbox** in the header. Select one pair of **The Hopper ($50)** and continue to checkout.
+2. Select **Connect with Mesh**, choose Coinbase and sign in with the `MeshUSDC` test profile.
+3. Expand **Crypto portfolio** and review the available USDC and the store’s balance check.
+4. Select **Review 50 USDC in Mesh**. Check the Ethereum destination and any quoted fee before approving in Link.
+5. In **Merchant**, open the order to see its settlement status and verification source.
+6. Select **Inspect in Developer console** to review the event timeline and architecture diagram.
+
+The store verifies the transfer before counting the sale. It can receive signed webhooks or query Mesh’s transfer history when a notification hasn’t arrived. The standard walkthrough works without a tunnel. See [optional webhook setup](docs/integration.md#local-webhook-setup) to test new notifications.
+
+## Exploring Mock Demo
+
+[Launch Mock Demo](https://mesh-take-home.vercel.app/) and add a pair to your bag. Choose **Connect with Mesh** and select a sample account. The backend calculates the total and checks the sample USDC balance.
+
+| Scenario | How to reproduce | Result |
+| --- | --- | --- |
+| Successful payment | Choose **Funded** and confirm one Hopper. | Confirmed after ten seconds |
+| Insufficient funds | Choose **Low balance** for the same pair. | Blocked before submission |
+| Declined transfer | Choose **Funded** and select **Simulate a failed transfer** before approving. | Failed after ten seconds |
+
+[Mesh documents a failed transfer status](https://docs.meshconnect.com/resources/webhooks). I couldn’t identify a sandbox profile that reliably triggers a withdrawal-limit decline, so I simulated that specific cause in Mock Demo.
+
+Open the failed order in **Merchant** and select **Inspect in Developer console**. In **Transfer update**, HTTP 200 means the store acknowledged the simulated notification. The transfer itself failed, so the order stays unfulfilled and adds $0 to confirmed volume.
 
 | [Merchant](docs/screenshots/merchant.png) | [Developer](docs/screenshots/developer.png) |
 | --- | --- |
@@ -29,14 +66,16 @@ The screenshots show one of each model. A fresh browser starts with an empty dem
 
 ## Case study requirements
 
+The table maps the requirements from the Mesh take-home brief to the code and verification results. The final two rows cover additional work on settlement and troubleshooting.
+
 | Requirement | Implementation | Evidence |
 | --- | --- | --- |
 | Launch Mesh Link and connect Coinbase | [Connection flow](src/app/SandboxConnect.tsx) · [Server client](src/server/mesh.ts) | Sandbox verified |
 | Read and display the Coinbase portfolio using the access token | [Holdings request](src/server/mesh.ts) · [Portfolio display](src/app/SandboxConnect.tsx) | Sandbox verified |
 | Pay for a $50 pair of shoes in USDC through Link | [The Hopper and bag pricing](src/lib/bag.ts) · [Payment UI](src/app/SandboxPayment.tsx) | Sandbox verified for one pair |
 | Send to the supplied test wallet on Ethereum | [Destination](src/lib/checkout.ts) · [Transfer options](src/lib/link.ts) | Sandbox verified for 50 USDC |
-| Verify the outcome end to end | [Transfer history](src/server/settlement.ts) · [Signed notifications](src/server/ledger.ts) | $50 confirmed by polling and separate $100 orders confirmed by webhook |
-| Explore additional use cases | [Merchant](src/app/merchant/page.tsx) · [Developer](src/app/developer/Console.tsx) | Sandbox order inspection, mixed-price mock checkout and simulated decline |
+| Additional settlement verification | [Transfer history](src/server/settlement.ts) · [Signed notifications](src/server/ledger.ts) | $50 confirmed by polling and separate $100 orders confirmed by webhook |
+| Additional use cases and creativity | [Merchant](src/app/merchant/page.tsx) · [Developer](src/app/developer/Console.tsx) | Sandbox order inspection, mixed-price mock checkout and simulated decline |
 
 See the [verification notes](docs/integration.md#verification-record) for the distinction between a blocked checkout and a failed transfer.
 
@@ -58,5 +97,3 @@ Open [the local storefront](http://127.0.0.1:3000/). With no credentials the app
 - [Architecture](docs/architecture.md) follows one payment from the shopper to the merchant ledger.
 - [Mesh integration](docs/integration.md) covers sandbox accounts, API calls and optional webhooks.
 - [Testing and deployment](docs/testing.md) covers reproducible scenarios, automated checks and Vercel.
-
-V0.12.1 updates the documentation for the V0.12 application.
