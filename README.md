@@ -12,7 +12,7 @@ Follow a $50 purchase from Coinbase account connection through payment verificat
 
 ## Environments
 
-While waiting for Mesh Sandbox access, the checkout experience was built with mock accounts to test pricing, balance checks and payment outcomes. Once access was granted, the same storefront was connected to Mesh Link and the sandbox APIs. I kept Mock Demo so reviewers can try the app without credentials and reproduce a declined transfer on demand.
+While waiting for Mesh Sandbox access, the checkout experience was built with mock accounts to test pricing, balance checks and payment outcomes. Once access was granted, the same storefront was connected to Mesh Link and the sandbox APIs. Mock Demo lets reviewers explore the checkout without credentials and reproduce a declined transfer on demand.
 
 | Environment | What you can try | What you need |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Neither environment moves real funds. The public deployment runs only Mock Demo 
 
 ## Exploring Mesh Sandbox
 
-[Set up Mesh Sandbox locally](docs/integration.md#run-the-sandbox) before starting. I chose three [Mesh test profiles](https://docs.meshconnect.com/resources/sandbox-testnets) to demonstrate different checkout scenarios.
+[Set up Mesh Sandbox locally](docs/integration.md#run-the-sandbox) before starting. The following three [Mesh test profiles](https://docs.meshconnect.com/resources/sandbox-testnets) demonstrate different checkout scenarios.
 
 | Username | Portfolio | Scenario |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ The store verifies the transfer before counting the sale. It can receive signed 
 | Insufficient funds | Choose **Low balance** for the same pair. | Blocked before submission |
 | Declined transfer | Choose **Funded** and select **Simulate a failed transfer** before approving. | Failed after ten seconds |
 
-[Mesh documents a failed transfer status](https://docs.meshconnect.com/resources/webhooks). I couldn’t identify a sandbox profile that reliably triggers a withdrawal-limit decline, so I simulated that specific cause in Mock Demo.
+[Mesh documents a failed transfer status](https://docs.meshconnect.com/resources/webhooks). The documented sandbox profiles do not specify a way to reliably trigger a withdrawal-limit decline. Mock Demo simulates this scenario so reviewers can trace a failed payment after a successful balance check.
 
 Open the failed order in **Merchant** and select **Inspect in Developer console**. In **Transfer update**, HTTP 200 means the store acknowledged the simulated notification. The transfer itself failed, so the order stays unfulfilled and adds $0 to confirmed volume.
 
